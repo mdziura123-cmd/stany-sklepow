@@ -836,3 +836,50 @@ def incoming_alerts(shop: dict) -> list[str]:
         if u["cover"] == "short":
             out.append(f"{u['name']}: zabraknie ok. {max(1, round(u['gap']))} dni przed dostawą ({u['date']})")
     return out
+
+
+# ---------------------------------------------------------------- produkty na stanie bez ceny
+
+ZERO_PRICE_WHERE = """p.shop_id=? AND p.gone_ts IS NULL AND p.cur_ts IS NOT NULL
+    AND (p.cur_stock > 0 OR (p.cur_stock IS NULL AND p.cur_avail = 1))
+    AND (p.cur_price IS NULL OR p.cur_price <= 0)"""
+
+
+def zero_price_count(shop_id: int) -> int:
+    return db.conn().execute(f"SELECT COUNT(*) FROM products p WHERE {ZERO_PRICE_WHERE}", (shop_id,)).fetchone()[0]
+
+
+def zero_price_rows(shop: dict) -> dict:
+    """Produkty, które są na stanie, a mają cenę 0 albo nie mają ceny na stronie.
+
+    Ostatnia cena > 0 pochodzi z historii odczytów; „od kiedy” to odczyt, w którym cena spadła do zera
+    (dla produktów nigdy nie wycenionych – pierwszy odczyt)."""
+    sid = shop["id"]
+    rows = db.conn().execute(f"""
+        SELECT p.*, (w.product_id IS NOT NULL) AS watched,
+          (SELECT c.prev_price FROM changes c WHERE c.product_id = p.id AND c.prev_price > 0
+             ORDER BY COALESCE(c.ts, c.day) DESC LIMIT 1) AS last_change_price,
+          (SELECT s.price FROM snapshots s WHERE s.product_id = p.id AND s.price > 0
+             ORDER BY s.day DESC LIMIT 1) AS last_snap_price,
+          (SELECT MAX(COALESCE(c.ts, c.day)) FROM changes c WHERE c.product_id = p.id
+             AND c.price <= 0 AND (c.prev_price IS NULL OR c.prev_price > 0)) AS zero_since
+        FROM products p LEFT JOIN watch w ON w.product_id = p.id
+        WHERE {ZERO_PRICE_WHERE}
+        ORDER BY COALESCE(p.cur_stock, 0) DESC, p.name""", (sid,)).fetchall()
+    out = []
+    for r in rows:
+        last = r["last_change_price"] or r["last_snap_price"]
+        kind = "zero" if r["cur_price"] is not None else "brak"
+        out.append(dict(r) | {
+            "last_price": last, "kind": kind,
+            "since": r["zero_since"] or (r["first_ts"] if not last else None),
+            "est_value": (r["cur_stock"] or 0) * last if last else None,
+        })
+    return {
+        "rows": out, "n": len(out),
+        "units": sum(r["cur_stock"] or 0 for r in out),
+        "est_value": sum(r["est_value"] or 0 for r in out),
+        "n_zero": sum(1 for r in out if r["kind"] == "zero"),
+        "n_missing": sum(1 for r in out if r["kind"] == "brak"),
+        "n_had_price": sum(1 for r in out if r["last_price"]),
+    }

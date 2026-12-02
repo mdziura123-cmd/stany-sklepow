@@ -22,6 +22,7 @@
   <a href="/shop/{{ shop.id }}/incoming" class="{{ 'on' if tab=='incoming' }}">{{ icon('calendar') }}W drodze</a>
   <a href="/shop/{{ shop.id }}/stock" class="{{ 'on' if tab=='stock' }}">{{ icon('box') }}Magazyn</a>
   <a href="/shop/{{ shop.id }}/offer" class="{{ 'on' if tab=='offer' }}">{{ icon('tag') }}Ceny i oferta</a>
+  <a href="/shop/{{ shop.id }}/noprice" class="{{ 'on' if tab=='noprice' }}">{{ icon('alert') }}Bez ceny{% if zero_price_n %} <span class="badge">{{ zero_price_n }}</span>{% endif %}</a>
   <a href="/shop/{{ shop.id }}/watch" class="{{ 'on' if tab=='watch' }}">{{ icon('star') }}Obserwowane</a>
   <a href="/shop/{{ shop.id }}/products" class="{{ 'on' if tab=='products' }}">{{ icon('list') }}Produkty</a>
   <a href="/shop/{{ shop.id }}/runs" class="{{ 'on' if tab=='runs' }}">{{ icon('clock') }}Diagnostyka</a>

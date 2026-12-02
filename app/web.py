@@ -197,7 +197,8 @@ def shop_new_post(req, q):
 
 def shop_ctx(shop, tab, **kw):
     kw.update(shop=shop, tab=tab, section="shop", last=db.last_run(shop["id"]),
-              run_hours_txt=db.hours_text(db.shop_run_hours(shop)))
+              run_hours_txt=db.hours_text(db.shop_run_hours(shop)),
+              zero_price_n=stats.zero_price_count(shop["id"]))
     return kw
 
 
@@ -300,6 +301,12 @@ def shop_offer(req, q, sid):
     period = period_of(q, "30")
     return render("offer.html", req, **shop_ctx(shop, "offer", o=stats.offer_changes(shop, period),
                                                 period=period))
+
+
+@route("GET", r"/shop/(\d+)/noprice")
+def shop_noprice(req, q, sid):
+    shop = shop_or_404(sid)
+    return render("noprice.html", req, **shop_ctx(shop, "noprice", z=stats.zero_price_rows(shop)))
 
 
 @route("GET", r"/shop/(\d+)/watch")
@@ -507,6 +514,12 @@ def export(req, q, sid, kind):
                       last_seen, url FROM products WHERE shop_id=? ORDER BY name""", (shop["id"],)).fetchall()
         _csv(f"{slug}-produkty", ["Produkt", "Kod", "Kategoria", "Stan", "Cena netto", "Wartość", "Od", "Ostatnio",
                                   "Link"], rows)
+    if kind == "noprice":
+        z = stats.zero_price_rows(shop)
+        _csv(f"{slug}-na-stanie-bez-ceny", ["Produkt", "Kod", "Kategoria", "Stan", "Cena na stronie", "Ostatnia cena",
+                                            "Wartość wg ostatniej ceny", "Bez ceny od", "Link"],
+             [(r["name"], r["code"], r["category"], r["cur_stock"], r["cur_price"], r["last_price"], r["est_value"],
+               r["since"], r["url"]) for r in z["rows"]])
     if kind in ("sales", "categories", "big", "weekdays"):
         s = stats.sales(shop, period)
         if not s["enough"]:
@@ -694,6 +707,7 @@ def api_summary(req, q, sid):
                    top=[{"name": p["name"], "sold": p["sold"], "value": round(p["value"], 2)} for p in ov["top"][:5]],
                    top_category=ov["categories"][0]["name"] if ov["categories"] else None,
                    running_low=len(stats.days_of_supply(shop, max_days=7)),
+                   bez_ceny=stats.zero_price_count(shop["id"]),
                    alerts=stats.alerts(shop, ov["range"].end))
     raise Raw(json.dumps(out, ensure_ascii=False, default=str), "application/json")
 

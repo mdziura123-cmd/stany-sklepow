@@ -345,3 +345,5 @@ tr.muted td { color: var(--muted); }
 @media (max-width: 860px) { .tbl-search { width: 100%; } .card-head .actions { width: 100%; } }
 .side-search { margin: 0 12px 10px; }
 .side-search input { width: 100%; margin: 0; padding: 7px 10px; font-size: .86rem; }
+.tabs .badge { background: var(--warn-soft); color: var(--warn); border-radius: 999px; font-size: .7rem;
+  font-weight: 650; padding: 1px 7px; line-height: 1.5; }
