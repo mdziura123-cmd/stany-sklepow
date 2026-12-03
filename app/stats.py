@@ -314,7 +314,75 @@ def deliveries(shop: dict, period: str = "30") -> dict:
     out["rows"] = sorted(rows, key=lambda r: (r["day"], r["delta"] * _price(r)), reverse=True)
     out["t"] = _totals(rows)
     out["calendar"] = delivery_calendar(shop)
+    out["bigger"] = bigger_deliveries(shop, rg.start, rg.end)
     return out
+
+
+def bigger_deliveries(shop: dict, d_from: str, d_to: str, limit: int = 200) -> dict:
+    """Dostawy większe niż zwykle dla danego produktu.
+
+    Punkt odniesienia to mediana wcześniejszych wykrytych dostaw tego produktu (cała historia).
+    - „przyszły”: dostawy z okresu, które przekroczyły medianę o co najmniej `bigger_pct` %,
+    - „zapowiedziane”: najbliższa zapowiedziana dostawa (ze strony produktu) wobec tej samej mediany.
+    Wzrost stanu między odczytami to dostawa pomniejszona o sprzedaż w tym czasie – rzeczywista
+    dostawa mogła być nieco większa."""
+    sid = shop["id"]
+    min_pct = float(setting(shop, "bigger_pct", 50))
+    min_units = float(setting(shop, "bigger_min_units", 5))
+    c = db.conn()
+    hist = defaultdict(list)   # product_id → [(kiedy, ilość)]
+    for r in c.execute("""SELECT product_id, COALESCE(ts, day) AS t, delta FROM changes
+                          WHERE shop_id=? AND kind='delivery' ORDER BY product_id, t""", (sid,)):
+        hist[r["product_id"]].append((r["t"], r["delta"]))
+    meta = {r["id"]: r for r in c.execute(
+        """SELECT p.id, p.name, p.code, p.category, p.url, p.cur_stock, p.cur_price, p.inc_next_date, p.inc_next_qty,
+                  (w.product_id IS NOT NULL) AS watched
+           FROM products p LEFT JOIN watch w ON w.product_id = p.id WHERE p.shop_id=?""", (sid,))}
+
+    arrived = []
+    for pid, rows in hist.items():
+        for i, (t, q) in enumerate(rows):
+            if not (d_from <= t[:10] <= d_to) or i == 0:
+                continue
+            prev = [x for _, x in rows[:i]]
+            typ = median(prev)
+            if typ <= 0 or q < min_units:
+                continue
+            pct = 100 * (q / typ - 1)
+            if pct < min_pct:
+                continue
+            m = meta.get(pid)
+            if not m:
+                continue
+            price = m["cur_price"] or 0
+            arrived.append({"product_id": pid, "name": m["name"], "code": m["code"], "category": m["category"],
+                            "url": m["url"], "watched": m["watched"], "when": t, "qty": q, "typical": typ,
+                            "n_prev": len(prev), "pct": pct, "max_prev": max(prev), "value": q * price,
+                            "record": q > max(prev)})
+    arrived.sort(key=lambda x: (-x["pct"], -x["qty"]))
+
+    today = f"{config.now():%Y-%m-%d}"
+    announced = []
+    for pid, m in meta.items():
+        if not m["inc_next_qty"] or not m["inc_next_date"] or m["inc_next_date"] < today:
+            continue
+        prev = [x for _, x in hist.get(pid, [])]
+        q = m["inc_next_qty"]
+        if not prev:
+            continue
+        typ = median(prev)
+        if typ <= 0 or q < min_units:
+            continue
+        pct = 100 * (q / typ - 1)
+        if pct < min_pct:
+            continue
+        announced.append({"product_id": pid, "name": m["name"], "code": m["code"], "category": m["category"],
+                          "url": m["url"], "watched": m["watched"], "date": m["inc_next_date"], "qty": q,
+                          "typical": typ, "n_prev": len(prev), "pct": pct, "max_prev": max(prev),
+                          "stock": m["cur_stock"], "value": q * (m["cur_price"] or 0), "record": q > max(prev)})
+    announced.sort(key=lambda x: (x["date"], -x["pct"]))
+    return {"arrived": arrived[:limit], "n_arrived": len(arrived), "announced": announced[:limit],
+            "n_announced": len(announced), "min_pct": min_pct, "min_units": min_units}
 
 
 def delivery_calendar(shop: dict):

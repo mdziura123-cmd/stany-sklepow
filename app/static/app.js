@@ -76,15 +76,15 @@
 
   // filtrowanie tabel na bieżąco
   document.querySelectorAll("input[data-filter]").forEach((inp) => {
-    const tbl = document.querySelector(inp.dataset.filter);
-    if (!tbl) return;
+    const tbls = document.querySelectorAll(inp.dataset.filter);
+    if (!tbls.length) return;
     inp.addEventListener("input", () => {
       const q = inp.value.trim().toLowerCase();
       const words = q.split(/\s+/).filter(Boolean);
-      tbl.querySelectorAll("tbody tr").forEach((tr) => {
+      tbls.forEach((tbl) => tbl.querySelectorAll("tbody tr").forEach((tr) => {
         const txt = tr.textContent.toLowerCase();
         tr.style.display = words.every((w) => txt.includes(w)) ? "" : "none";
-      });
+      }));
     });
   });
 

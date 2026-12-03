@@ -1,5 +1,10 @@
 {% extends "base.html" %}
-{% from "_ui.html" import icon, kpi, periods, empty, product_cell, not_enough, csv %}
+{% from "_ui.html" import icon, kpi, periods, empty, product_cell, not_enough, csv, watch_btn %}
+
+{% macro pct_badge(x) -%}
+<span class="pill ok nowrap">+{{ '%.0f'|format(x.pct) }}%</span>{% if x.record %}<div class="meta">rekord</div>{% endif %}
+{%- endmacro %}
+{% macro dost(n) -%}{{ 'z 1 dostawy' if n == 1 else 'z ' ~ n ~ ' dostaw' }}{%- endmacro %}
 {% block title %}{{ shop.name }} · Dostawy{% endblock %}
 {% block content %}
 {% include "_shophead.html" %}
@@ -13,6 +18,7 @@
   {{ kpi('Przybyło sztuk', d.t.delivered|num, dotvar='--series-2') }}
   {{ kpi('Produktów w dostawach', d.t.deliv_products|num) }}
   {{ kpi('Wartość dostaw (netto)', d.t.deliv_value|money(0)) }}
+  {{ kpi('Zwiększone dostawy', d.bigger.n_arrived|num, foot=('zapowiedzianych większych: ' ~ d.bigger.n_announced|num), dotvar='--good') }}
   {{ kpi('Ostatnia dostawa', cal.last|day if cal and cal.last else '–', foot=('co ok. ' ~ ('%.1f'|format(cal.avg_gap)|replace('.', ',')) ~ ' dni') if cal and cal.avg_gap else '') }}
 </div>
 
@@ -63,6 +69,54 @@
   </div>
 </section>
 {% endif %}
+
+{% set b = d.bigger %}
+<section class="card mt">
+  <div class="card-head">
+    <h2>{{ icon('trend') }} Zwiększone dostawy</h2>
+    <div class="actions"><span class="hint hide-m">większe o co najmniej {{ b.min_pct|num }}% od typowej dostawy produktu</span>
+      <input type="search" class="tbl-search" placeholder="Szukaj nazwy lub kodu…" data-filter="#t-bigger-next, #t-bigger"></div>
+  </div>
+  <div class="card-body" style="padding-bottom:0">
+    <p class="hint" style="margin:0">Procent porównuje dostawę z <b>typową (medianą) wcześniejszych dostaw</b> tego samego produktu.
+      Np. +150% to dostawa 2,5 raza większa niż zwykle. Liczą się produkty z co najmniej jedną wcześniejszą dostawą i dostawą od {{ b.min_units|num }} szt.</p>
+  </div>
+  <div style="padding:14px 18px 4px">
+    <div>
+      <h3 style="margin:0 0 8px">{{ icon('calendar') }} Zapowiedziane – następna dostawa większa niż zwykle <span class="muted small">({{ b.n_announced }})</span></h3>
+      {% if not b.announced %}<p class="muted small">Brak zapowiedzianych dostaw większych niż zwykle. Zapowiedzi pochodzą ze stron produktów (zakładka „W drodze”).</p>{% else %}
+      <div class="tbl-wrap tall"><table id="t-bigger-next">
+        <thead><tr><th></th><th>Produkt</th><th class="hide-m">Kod</th><th class="r">Więcej o</th><th>Kiedy</th><th class="r">Zapowiedziane</th><th class="r">Zwykle</th><th class="r hide-m">Stan teraz</th></tr></thead>
+        <tbody>
+        {% for x in b.announced %}
+          <tr><td style="width:28px">{{ watch_btn(shop, x.product_id, x.watched) }}</td>
+            <td>{{ product_cell(shop, x, x.product_id) }}</td><td class="code-col hide-m">{{ x.code or '–' }}</td>
+            <td class="r">{{ pct_badge(x) }}</td>
+            <td class="nowrap">{{ x.date|day }}</td><td class="r"><b>{{ x.qty|num }}</b></td>
+            <td class="r muted">{{ x.typical|num }}<div class="meta">{{ dost(x.n_prev) }}</div></td>
+            <td class="r hide-m">{{ x.stock|num }}</td></tr>
+        {% endfor %}
+        </tbody></table></div>{% endif %}
+    </div>
+    <div style="margin-top:18px">
+      <h3 style="margin:0 0 8px">{{ icon('truck') }} Przyszły – większe niż zwykle w tym okresie <span class="muted small">({{ b.n_arrived }})</span></h3>
+      {% if not b.arrived %}<p class="muted small">W tym okresie nie było dostaw wyraźnie większych niż zwykle.</p>{% else %}
+      <div class="tbl-wrap tall"><table id="t-bigger">
+        <thead><tr><th></th><th>Produkt</th><th class="hide-m">Kod</th><th class="r">Więcej o</th><th>Odczyt</th><th class="r">Przybyło</th><th class="r">Zwykle</th><th class="r hide-m">Największa wcześniej</th></tr></thead>
+        <tbody>
+        {% for x in b.arrived %}
+          <tr><td style="width:28px">{{ watch_btn(shop, x.product_id, x.watched) }}</td>
+            <td>{{ product_cell(shop, x, x.product_id) }}</td><td class="code-col hide-m">{{ x.code or '–' }}</td>
+            <td class="r">{{ pct_badge(x) }}</td>
+            <td class="nowrap">{{ x.when[:10]|short }}</td><td class="r plus"><b>+{{ x.qty|num }}</b></td>
+            <td class="r muted">{{ x.typical|num }}<div class="meta">{{ dost(x.n_prev) }}</div></td>
+            <td class="r hide-m muted">{{ x.max_prev|num }}</td></tr>
+        {% endfor %}
+        </tbody></table></div>{% endif %}
+    </div>
+  </div>
+  <div class="card-body" style="padding-top:0"><p class="hint" style="margin:0">Wzrost stanu między odczytami to dostawa pomniejszona o sprzedaż w tym czasie, więc rzeczywista dostawa mogła być trochę większa. „Rekord” – największa dostawa tego produktu w historii odczytów.</p></div>
+</section>
 
 <section class="card mt">
   <div class="card-head">
