@@ -75,6 +75,11 @@ def test_week_plan():
     assert "OEM" in names and ({"Weicon"} <= names or fri < today)
     html = web.shop_week(R, {}, str(sid))
     assert 'data-brand="OEM"' in html and "Producenci w tym tygodniu" in html
+    # kafelek dnia otwiera okno z listą towaru (kod i ilość)
+    assert 'id="wday-dialog"' in html and 'data-day="' in html
+    import re
+    tpl = re.search(r'<template id="wday-(\d)"[^>]*>(.*?)</template>', html, re.S)
+    assert tpl and "KW" in tpl.group(2) and "szt." in tpl.group(2)
 
 
 if __name__ == "__main__":

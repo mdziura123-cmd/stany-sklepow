@@ -39,7 +39,9 @@
   <div class="card-body">
     <div class="week-days">
     {% for d in wk.by_day %}
-      <div class="wday {{ 'past' if d.past }} {{ 'today' if d.today }} l{{ d.level }}">
+      {% set has = d.announced or d.forecast %}
+      <div class="wday {{ 'past' if d.past }} {{ 'today' if d.today }} l{{ d.level }} {{ 'clickable' if has }}"
+           {% if has %}role="button" tabindex="0" data-day="{{ loop.index0 }}" title="Pokaż listę towaru na ten dzień"{% endif %}>
         <div class="wname">{{ d.name }}<span>{{ d.date.strftime('%d.%m') }}</span></div>
         {% if d.announced or d.forecast %}
           <div class="wnum">{{ d.announced + d.forecast }}</div>
@@ -52,10 +54,44 @@
             {% if d.unknown_brand %}<span class="bchip unk" title="Producent jeszcze nieznany – strona produktu nie była sprawdzana">? <b>{{ d.unknown_brand }}</b></span>{% endif %}
           </div>
           {% endif %}
+          <div class="wmore">{{ icon('list') }} pokaż listę</div>
         {% else %}<div class="wnum muted">–</div>{% endif %}
       </div>
     {% endfor %}
     </div>
+
+    {% for d in wk.by_day %}{% if d.announced or d.forecast %}
+    <template id="wday-{{ loop.index0 }}" data-title="{{ d.name|capitalize }} {{ d.date.strftime('%d.%m.%Y') }}"
+              data-sub="{{ d.announced + d.forecast }} produktów · {{ d.qty|num }} szt.{% if d.value %} · ok. {{ d.value|money(0) }}{% endif %}">
+      {% for r in wk.rows if r.date == d.date %}
+      <tr>
+        <td><a class="name" href="/shop/{{ shop.id }}/product/{{ r.product_id }}">{{ r.name }}</a>
+          <div class="meta">{% if r.brand %}<span class="bdot c{{ (wk.brands|selectattr('name', 'equalto', r.brand)|first).color }}"></span>{{ r.brand }}{% else %}producent nieznany{% endif %}<span class="code-m"> · {{ 'zapowiedź' if r.source in ('announced', 'late') else 'prognoza' }}</span></div></td>
+        <td class="code-col">{{ r.code or '–' }}</td>
+        <td class="r nowrap"><b>{{ r.qty|num if r.qty else '?' }}</b> <span class="small muted">szt.</span></td>
+        <td class="nowrap hide-m">{{ src(r) }}</td>
+        <td class="r hide-m">{% if r.cur_status == 'on_request' %}<span class="pill">na zapytanie</span>{% else %}{{ r.cur_stock|num }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </template>
+    {% endif %}{% endfor %}
+
+    <dialog id="wday-dialog" class="wdialog">
+      <div class="wd-head">
+        <div><h3 id="wd-title"></h3><div class="small muted" id="wd-sub"></div></div>
+        <div class="wd-actions">
+          <button type="button" class="btn ghost small" id="wd-copy" title="Skopiuj kody i ilości do schowka">{{ icon('copy') }}Kopiuj kody</button>
+          <button type="button" class="btn ghost small" id="wd-close" aria-label="Zamknij">{{ icon('x') }}</button>
+        </div>
+      </div>
+      <div class="wd-search"><input type="search" id="wd-search" placeholder="Szukaj nazwy, kodu lub producenta…"></div>
+      <div class="tbl-wrap wd-body">
+        <table id="wd-table" data-nosearch>
+          <thead><tr><th>Produkt / producent</th><th>Kod</th><th class="r">Ilość</th><th class="hide-m">Źródło</th><th class="r hide-m">Stan teraz</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </dialog>
     {% if wk.brands %}
     <div class="wlegend"><span class="small muted">Producenci w tym tygodniu:</span>
       {% for b in wk.brands %}<button type="button" class="bchip c{{ b.color }}" data-brand="{{ b.name }}">{{ b.name }} <b>{{ b.n }}</b></button>{% endfor %}
@@ -103,7 +139,44 @@
     „Starczy na” – obecny stan podzielony przez średnią dzienną sprzedaż z 30 dni.</p></div>
 </section>
 <script>
-document.querySelectorAll(".bchip[data-brand]").forEach((b) => b.addEventListener("click", () => {
+(() => {
+  const dlg = document.getElementById("wday-dialog");
+  if (!dlg) return;
+  const body = dlg.querySelector("tbody"), search = document.getElementById("wd-search");
+  const open = (i) => {
+    const tpl = document.getElementById("wday-" + i);
+    if (!tpl) return;
+    body.innerHTML = tpl.innerHTML;
+    document.getElementById("wd-title").textContent = tpl.dataset.title;
+    document.getElementById("wd-sub").textContent = tpl.dataset.sub;
+    search.value = "";
+    dlg.showModal();
+  };
+  document.querySelectorAll(".wday[data-day]").forEach((el) => {
+    el.addEventListener("click", (e) => { if (!e.target.closest(".bchip")) open(el.dataset.day); });
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(el.dataset.day); } });
+  });
+  document.getElementById("wd-close").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });   // klik w tło zamyka
+  dlg.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); dlg.close(); } });
+  search.addEventListener("input", () => {
+    const words = search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    body.querySelectorAll("tr").forEach((tr) => {
+      const t = tr.textContent.toLowerCase();
+      tr.style.display = words.every((w) => t.includes(w)) ? "" : "none";
+    });
+  });
+  document.getElementById("wd-copy").addEventListener("click", async (ev) => {
+    const lines = [...body.querySelectorAll("tr")].filter((tr) => tr.style.display !== "none").map((tr) => {
+      const c = tr.children;
+      return [c[1].textContent.trim(), c[0].querySelector(".name").textContent.trim(), c[2].textContent.replace(/\s+/g, " ").trim()].join("\t");
+    });
+    try { await navigator.clipboard.writeText(lines.join("\n")); ev.currentTarget.lastChild.textContent = "Skopiowano"; }
+    catch (e) { ev.currentTarget.lastChild.textContent = "Brak dostępu do schowka"; }
+  });
+})();
+document.querySelectorAll(".bchip[data-brand]").forEach((b) => b.addEventListener("click", (e) => {
+  e.stopPropagation();
   const inp = document.querySelector('input[data-filter="#t-week"]');
   if (!inp) return;
   inp.value = b.dataset.brand;

@@ -383,3 +383,20 @@ tr.muted td { color: var(--muted); }
   .bchip.c0 { color: #8cbcf5; } .bchip.c1 { color: #f5a37f; } .bchip.c2 { color: #6fdcb1; } .bchip.c3 { color: #c3a6f2; }
   .bchip.c4 { color: #ecc45c; } .bchip.c5 { color: #f29bbd; } .bchip.c6 { color: #7fd3e2; } .bchip.c7 { color: #b3bfcd; }
 }
+.wday.clickable { cursor: pointer; transition: transform .12s ease, box-shadow .12s ease; }
+.wday.clickable:hover, .wday.clickable:focus-visible { transform: translateY(-2px); box-shadow: 0 6px 18px rgb(0 0 0 / 10%); outline: none; }
+.wday .wmore { font-size: .72rem; color: var(--accent); margin-top: 8px; display: flex; align-items: center; gap: 4px; }
+.wday .wmore .icon { width: 13px; height: 13px; }
+.wdialog { border: 0; border-radius: 14px; padding: 0; width: min(860px, 94vw); max-height: 86vh; background: var(--surface);
+  color: var(--text); box-shadow: 0 24px 60px rgb(0 0 0 / 28%); }
+.wdialog::backdrop { background: rgb(15 20 30 / 45%); }
+.wdialog[open] { display: flex; flex-direction: column; }
+.wd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 8px; }
+.wd-head h3 { margin: 0; text-transform: capitalize; }
+.wd-actions { display: flex; gap: 6px; }
+.wd-search { padding: 0 18px 10px; }
+.wd-search input { width: 100%; max-width: 100%; box-sizing: border-box; margin: 0; padding: 7px 10px; font-size: .88rem; }
+.wdialog { overflow: hidden; }
+.wd-body { min-height: 0; flex: 1 1 auto; }
+.wd-body { overflow: auto; border-top: 1px solid var(--line); }
+.btn.small { padding: 5px 10px; font-size: .8rem; }
