@@ -65,7 +65,7 @@ def plan(shop: dict, offset: int = 0) -> dict:
     days = db.shop_days(sid)
     sold, span = stats._avg_daily_sales(sid, days[-1]) if len(days) >= 2 else ({}, 1)
     meta = {r["id"]: r for r in c.execute(
-        """SELECT p.id, p.name, p.code, p.category, p.url, p.cur_stock, p.cur_price, p.cur_status,
+        """SELECT p.id, p.name, p.code, p.category, p.url, p.cur_stock, p.cur_price, p.cur_status, p.brand,
                   (w.product_id IS NOT NULL) AS watched
            FROM products p LEFT JOIN watch w ON w.product_id = p.id
            WHERE p.shop_id=? AND p.gone_ts IS NULL""", (sid,))}
@@ -121,7 +121,14 @@ def plan(shop: dict, offset: int = 0) -> dict:
     for i in range(7):
         d = start + timedelta(days=i)
         rs = [r for r in rows if r["date"] == d]
+        brands = defaultdict(lambda: {"n": 0, "qty": 0.0})
+        for r in rs:
+            b = brands[r["brand"] or ""]
+            b["n"] += 1
+            b["qty"] += r["qty"] or 0
+        brand_list = sorted(({"name": k, **v} for k, v in brands.items() if k), key=lambda x: (-x["n"], x["name"]))
         by_day.append({
+            "brands": brand_list, "unknown_brand": brands[""]["n"] if "" in brands else 0,
             "date": d, "name": WEEKDAYS_FULL[i], "past": d < today, "today": d == today,
             "announced": sum(1 for r in rs if r["source"] in ("announced", "late")),
             "forecast": sum(1 for r in rs if r["source"].startswith("forecast")),
@@ -141,8 +148,19 @@ def plan(shop: dict, offset: int = 0) -> dict:
     def cnt(*src):
         return sum(1 for r in rows if r["source"] in src)
 
+    # stały kolor dla każdego producenta w tym tygodniu (najczęstsi dostają pierwsze kolory)
+    totals = defaultdict(int)
+    for r in rows:
+        if r["brand"]:
+            totals[r["brand"]] += 1
+    palette = {b: i % 8 for i, b in enumerate(sorted(totals, key=lambda b: (-totals[b], b)))}
+    for d in by_day:
+        for b in d["brands"]:
+            b["color"] = palette[b["name"]]
     return {
         "start": start, "end": end, "offset": offset, "rows": rows, "by_day": by_day,
+        "brands": [{"name": b, "n": totals[b], "color": palette[b]} for b in sorted(totals, key=lambda b: (-totals[b], b))],
+        "n_no_brand": sum(1 for r in rows if not r["brand"]),
         "n_announced": cnt("announced"), "n_late": cnt("late"),
         "n_forecast": cnt("forecast", "forecast_late"),
         "qty": sum(r["qty"] or 0 for r in rows), "value": sum(r["value"] for r in rows),

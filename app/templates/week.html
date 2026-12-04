@@ -45,11 +45,25 @@
           <div class="wnum">{{ d.announced + d.forecast }}</div>
           <div class="small">{% if d.announced %}{{ d.announced }} zapow.{% endif %}{% if d.announced and d.forecast %} · {% endif %}{% if d.forecast %}{{ d.forecast }} progn.{% endif %}</div>
           <div class="small muted">{{ d.qty|num }} szt.</div>
+          {% if d.brands or d.unknown_brand %}
+          <div class="wbrands">
+            {% for b in d.brands[:4] %}<button type="button" class="bchip c{{ b.color }}" data-brand="{{ b.name }}" title="{{ b.name }}: {{ b.n }} prod., {{ b.qty|num }} szt.">{{ b.name }} <b>{{ b.n }}</b></button>{% endfor %}
+            {% if d.brands|length > 4 %}<span class="small muted">+{{ d.brands|length - 4 }}</span>{% endif %}
+            {% if d.unknown_brand %}<span class="bchip unk" title="Producent jeszcze nieznany – strona produktu nie była sprawdzana">? <b>{{ d.unknown_brand }}</b></span>{% endif %}
+          </div>
+          {% endif %}
         {% else %}<div class="wnum muted">–</div>{% endif %}
       </div>
     {% endfor %}
     </div>
-    <p class="hint">Liczba produktów, których dostawy można się spodziewać danego dnia. Spóźnione zapowiedzi i prognozy są przypisane do dzisiaj.</p>
+    {% if wk.brands %}
+    <div class="wlegend"><span class="small muted">Producenci w tym tygodniu:</span>
+      {% for b in wk.brands %}<button type="button" class="bchip c{{ b.color }}" data-brand="{{ b.name }}">{{ b.name }} <b>{{ b.n }}</b></button>{% endfor %}
+      {% if wk.n_no_brand %}<span class="bchip unk">nieznany <b>{{ wk.n_no_brand }}</b></span>{% endif %}
+      <button type="button" class="bchip clear" data-brand="">pokaż wszystkie</button>
+    </div>
+    {% endif %}
+    <p class="hint">Liczba produktów, których dostawy można się spodziewać danego dnia, i ich producenci. Kliknij producenta, żeby zobaczyć w tabeli tylko jego produkty. Spóźnione zapowiedzi i prognozy są przypisane do dzisiaj. „?” – producent jeszcze nieznany (strona produktu nie była sprawdzana).</p>
   </div>
 </section>
 
@@ -61,14 +75,14 @@
     {{ empty('Brak spodziewanych dostaw w tym tygodniu', 'Zapowiedzi pochodzą ze stron produktów (zakładka „W drodze”), a prognozy z produktów, które dostają towar regularnie (co najmniej 3 dostawy).', 'truck') }}
   {% else %}
   <table id="t-week">
-    <thead><tr><th></th><th>Dzień</th><th>Produkt</th><th class="hide-m">Kod</th><th>Źródło</th><th class="r">Ilość</th>
+    <thead><tr><th></th><th>Dzień</th><th>Produkt / producent</th><th class="hide-m">Kod</th><th>Źródło</th><th class="r">Ilość</th>
       <th class="r hide-m">Stan teraz</th><th class="r hide-m">Starczy na</th><th class="r hide-m">Wartość</th></tr></thead>
     <tbody>
     {% for r in wk.rows %}
       <tr class="{{ 'muted' if r.date < wk.by_day[0].date }}">
         <td style="width:28px">{{ watch_btn(shop, r.product_id, r.watched) }}</td>
         <td class="nowrap"><b>{{ ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'][r.weekday] }}</b> {{ r.date.strftime('%d.%m') }}</td>
-        <td>{{ product_cell(shop, r, r.product_id) }}</td>
+        <td>{{ product_cell(shop, r, r.product_id) }}{% if r.brand %}<div class="meta"><span class="bdot c{{ (wk.brands|selectattr('name', 'equalto', r.brand)|first).color }}"></span>{{ r.brand }}</div>{% endif %}</td>
         <td class="code-col hide-m">{{ r.code or '–' }}</td>
         <td class="nowrap">{{ src(r) }}</td>
         <td class="r"><b>{{ r.qty|num if r.qty else '?' }}</b>{% if r.source.startswith('forecast') %}<div class="meta">typowa, co ~{{ '%.0f'|format(r.f.avg_gap) }} dni</div>{% endif %}</td>
@@ -88,4 +102,13 @@
     <b>Prognoza</b> – produkt dostaje towar regularnie (co najmniej 3 dostawy w podobnych odstępach), więc następna dostawa wypada ok. ostatnia + średni odstęp; ilość to typowa dostawa. Pewność „wysoka” przy bardzo równych odstępach.
     „Starczy na” – obecny stan podzielony przez średnią dzienną sprzedaż z 30 dni.</p></div>
 </section>
+<script>
+document.querySelectorAll(".bchip[data-brand]").forEach((b) => b.addEventListener("click", () => {
+  const inp = document.querySelector('input[data-filter="#t-week"]');
+  if (!inp) return;
+  inp.value = b.dataset.brand;
+  inp.dispatchEvent(new Event("input"));
+  if (b.dataset.brand) document.getElementById("t-week").scrollIntoView({behavior: "smooth", block: "start"});
+}));
+</script>
 {% endblock %}

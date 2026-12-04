@@ -66,6 +66,15 @@ def test_week_plan():
         assert "Dzień po dniu" in html
     html = web.shop_week(R, {}, str(sid))
     assert "zapowiedź spóźniona" in html and "KW1" in html
+    # producenci na kalendarzu
+    c.execute("UPDATE products SET brand='Weicon' WHERE id=?", (pid1,))
+    c.execute("UPDATE products SET brand='OEM' WHERE id=?", (pid2,))
+    c.commit()
+    wk = weekplan.plan(db.get_shop(sid), 0)
+    names = {b["name"] for d in wk["by_day"] for b in d["brands"]}
+    assert "OEM" in names and ({"Weicon"} <= names or fri < today)
+    html = web.shop_week(R, {}, str(sid))
+    assert 'data-brand="OEM"' in html and "Producenci w tym tygodniu" in html
 
 
 if __name__ == "__main__":

@@ -361,3 +361,25 @@ tr.muted td { color: var(--muted); }
 .wday.l3 { background: color-mix(in srgb, var(--good) 24%, var(--surface)); }
 .wday.l4 { background: color-mix(in srgb, var(--good) 34%, var(--surface)); }
 @media (max-width: 860px) { .week-days { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.wbrands { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.wlegend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; }
+.bchip { border: 0; border-radius: 999px; padding: 2px 8px; font-size: .72rem; line-height: 1.5; cursor: pointer;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: inherit; }
+.bchip b { font-weight: 650; }
+.bchip.unk { background: var(--surface-2); color: var(--muted); cursor: default; }
+.bchip.clear { background: transparent; color: var(--accent); text-decoration: underline; }
+.bdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.bchip.c0, .bdot.c0 { background: color-mix(in srgb, #2a78d6 18%, var(--surface)); color: #1d5aa3; }
+.bchip.c1, .bdot.c1 { background: color-mix(in srgb, #eb6834 18%, var(--surface)); color: #b04a1e; }
+.bchip.c2, .bdot.c2 { background: color-mix(in srgb, #1baf7a 18%, var(--surface)); color: #12805a; }
+.bchip.c3, .bdot.c3 { background: color-mix(in srgb, #8a56d6 18%, var(--surface)); color: #6439a8; }
+.bchip.c4, .bdot.c4 { background: color-mix(in srgb, #c7930a 22%, var(--surface)); color: #8a6505; }
+.bchip.c5, .bdot.c5 { background: color-mix(in srgb, #d6457a 18%, var(--surface)); color: #a52b5a; }
+.bchip.c6, .bdot.c6 { background: color-mix(in srgb, #1a9fb5 18%, var(--surface)); color: #12768a; }
+.bchip.c7, .bdot.c7 { background: color-mix(in srgb, #6b7a8f 20%, var(--surface)); color: #4a5666; }
+.bdot.c0 { background: #2a78d6; } .bdot.c1 { background: #eb6834; } .bdot.c2 { background: #1baf7a; } .bdot.c3 { background: #8a56d6; }
+.bdot.c4 { background: #c7930a; } .bdot.c5 { background: #d6457a; } .bdot.c6 { background: #1a9fb5; } .bdot.c7 { background: #6b7a8f; }
+@media (prefers-color-scheme: dark) {
+  .bchip.c0 { color: #8cbcf5; } .bchip.c1 { color: #f5a37f; } .bchip.c2 { color: #6fdcb1; } .bchip.c3 { color: #c3a6f2; }
+  .bchip.c4 { color: #ecc45c; } .bchip.c5 { color: #f29bbd; } .bchip.c6 { color: #7fd3e2; } .bchip.c7 { color: #b3bfcd; }
+}
