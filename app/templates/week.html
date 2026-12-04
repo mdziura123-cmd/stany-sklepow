@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, kpi, empty, product_cell, watch_btn %}
+{% block title %}{{ shop.name }} · Ten tydzień{% endblock %}
+
+{% macro src(r) -%}
+{%- if r.source == 'announced' %}<span class="pill ok">zapowiedź</span>
+{%- elif r.source == 'late' %}<span class="pill warn">zapowiedź spóźniona</span><div class="meta">miała być {{ r.orig_date.strftime('%d.%m') }}</div>
+{%- elif r.source == 'forecast_late' %}<span class="pill">prognoza</span><div class="meta">spodziewana od {{ r.orig_date.strftime('%d.%m') }}</div>
+{%- else %}<span class="pill">prognoza</span><div class="meta">pewność {{ r.f.confidence }}</div>{% endif -%}
+{%- endmacro %}
+
+{% block content %}
+{% include "_shophead.html" %}
+{% set labels = {-1: 'Poprzedni tydzień', 0: 'Ten tydzień', 1: 'Następny tydzień', 2: 'Za 2 tygodnie', 3: 'Za 3 tygodnie'} %}
+<div class="toolbar">
+  <div class="seg">
+    {% for o in [0, 1, 2] %}<a href="?w={{ o }}" class="{{ 'on' if wk.offset == o }}">{{ labels[o] }}</a>{% endfor %}
+  </div>
+  <span class="range">{{ wk.start.strftime('%d.%m') }} – {{ wk.end.strftime('%d.%m.%Y') }}</span>
+</div>
+
+<div class="kpis">
+  {{ kpi('Zapowiedziane dostawy', wk.n_announced|num, foot=('spóźnione: ' ~ wk.n_late|num) if wk.offset == 0 else 'ze stron produktów', dotvar='--good') }}
+  {{ kpi('Prognozowane', wk.n_forecast|num, foot='z regularności wcześniejszych dostaw') }}
+  {{ kpi('Sztuk łącznie', wk.qty|num, foot=('wartość ok. ' ~ wk.value|money(0))) }}
+  {{ kpi('Zabraknie przed dostawą', wk.n_short|num, foot='brak towaru albo skończy się wcześniej', dotvar='--bad' if wk.n_short else '--good') }}
+</div>
+
+{% if wk.usual_days or wk.shop_next or wk.punct.n %}
+<div class="alert info">{{ icon('calendar') }}<div>
+  {% if wk.usual_days %}Sklep zwykle przyjmuje większe dostawy: <b>{{ wk.usual_days|join(', ') }}</b>.{% endif %}
+  {% if wk.shop_next %} Według średniego odstępu kolejna większa dostawa wypada ok. <b>{{ wk.shop_next.strftime('%d.%m') }}</b>.{% endif %}
+  {% if wk.punct.n %} Zapowiedzi: {{ '%.0f'|format(wk.punct.pct) }}% na czas{% if wk.punct.median is not none %}, zwykle {{ wk.punct.median|num }} dni po zapowiedzianej dacie{% endif %} (z {{ wk.punct.n }} rozliczonych).{% endif %}
+</div></div>
+{% endif %}
+
+<section class="card">
+  <div class="card-head"><h2>{{ icon('calendar') }} Dzień po dniu</h2></div>
+  <div class="card-body">
+    <div class="week-days">
+    {% for d in wk.by_day %}
+      <div class="wday {{ 'past' if d.past }} {{ 'today' if d.today }} l{{ d.level }}">
+        <div class="wname">{{ d.name }}<span>{{ d.date.strftime('%d.%m') }}</span></div>
+        {% if d.announced or d.forecast %}
+          <div class="wnum">{{ d.announced + d.forecast }}</div>
+          <div class="small">{% if d.announced %}{{ d.announced }} zapow.{% endif %}{% if d.announced and d.forecast %} · {% endif %}{% if d.forecast %}{{ d.forecast }} progn.{% endif %}</div>
+          <div class="small muted">{{ d.qty|num }} szt.</div>
+        {% else %}<div class="wnum muted">–</div>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+    <p class="hint">Liczba produktów, których dostawy można się spodziewać danego dnia. Spóźnione zapowiedzi i prognozy są przypisane do dzisiaj.</p>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>{{ icon('truck') }} Zbliżające się dostawy</h2>
+    <div class="actions"><input type="search" class="tbl-search" placeholder="Szukaj nazwy lub kodu…" data-filter="#t-week"></div></div>
+  <div class="card-body flush tbl-wrap tall">
+  {% if not wk.rows %}
+    {{ empty('Brak spodziewanych dostaw w tym tygodniu', 'Zapowiedzi pochodzą ze stron produktów (zakładka „W drodze”), a prognozy z produktów, które dostają towar regularnie (co najmniej 3 dostawy).', 'truck') }}
+  {% else %}
+  <table id="t-week">
+    <thead><tr><th></th><th>Dzień</th><th>Produkt</th><th class="hide-m">Kod</th><th>Źródło</th><th class="r">Ilość</th>
+      <th class="r hide-m">Stan teraz</th><th class="r hide-m">Starczy na</th><th class="r hide-m">Wartość</th></tr></thead>
+    <tbody>
+    {% for r in wk.rows %}
+      <tr class="{{ 'muted' if r.date < wk.by_day[0].date }}">
+        <td style="width:28px">{{ watch_btn(shop, r.product_id, r.watched) }}</td>
+        <td class="nowrap"><b>{{ ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'][r.weekday] }}</b> {{ r.date.strftime('%d.%m') }}</td>
+        <td>{{ product_cell(shop, r, r.product_id) }}</td>
+        <td class="code-col hide-m">{{ r.code or '–' }}</td>
+        <td class="nowrap">{{ src(r) }}</td>
+        <td class="r"><b>{{ r.qty|num if r.qty else '?' }}</b>{% if r.source.startswith('forecast') %}<div class="meta">typowa, co ~{{ '%.0f'|format(r.f.avg_gap) }} dni</div>{% endif %}</td>
+        <td class="r hide-m">{% if r.cur_status == 'on_request' %}<span class="pill">na zapytanie</span>{% else %}{{ r.cur_stock|num }}{% endif %}</td>
+        <td class="r hide-m nowrap">
+          {% if r.cover == 'empty' %}<span class="pill bad">brak towaru</span>
+          {% elif r.cover == 'short' %}<span class="pill warn">{{ '%.0f'|format(r.days_left) }} dni</span>
+          {% elif r.days_left is not none %}{{ '%.0f'|format(r.days_left) }} dni{% else %}<span class="muted">–</span>{% endif %}</td>
+        <td class="r hide-m">{{ r.value|money if r.value else '–' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  </div>
+  <div class="card-body"><p class="hint" style="margin:0"><b>Zapowiedź</b> – data i ilość podane przez sklep na stronie produktu (sprawdzane codziennie, część produktów dziennie).
+    <b>Prognoza</b> – produkt dostaje towar regularnie (co najmniej 3 dostawy w podobnych odstępach), więc następna dostawa wypada ok. ostatnia + średni odstęp; ilość to typowa dostawa. Pewność „wysoka” przy bardzo równych odstępach.
+    „Starczy na” – obecny stan podzielony przez średnią dzienną sprzedaż z 30 dni.</p></div>
+</section>
+{% endblock %}

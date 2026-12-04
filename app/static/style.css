@@ -347,3 +347,17 @@ tr.muted td { color: var(--muted); }
 .side-search input { width: 100%; margin: 0; padding: 7px 10px; font-size: .86rem; }
 .tabs .badge { background: var(--warn-soft); color: var(--warn); border-radius: 999px; font-size: .7rem;
   font-weight: 650; padding: 1px 7px; line-height: 1.5; }
+
+/* ten tydzień */
+.week-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.wday { border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-height: 104px; background: var(--surface); }
+.wday .wname { font-size: .78rem; color: var(--text-2); text-transform: capitalize; display: flex; justify-content: space-between; gap: 4px; }
+.wday .wname span { color: var(--muted); }
+.wday .wnum { font-size: 1.5rem; font-weight: 650; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+.wday.past { opacity: .55; }
+.wday.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.wday.l1 { background: color-mix(in srgb, var(--good) 8%, var(--surface)); }
+.wday.l2 { background: color-mix(in srgb, var(--good) 15%, var(--surface)); }
+.wday.l3 { background: color-mix(in srgb, var(--good) 24%, var(--surface)); }
+.wday.l4 { background: color-mix(in srgb, var(--good) 34%, var(--surface)); }
+@media (max-width: 860px) { .week-days { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import auth, backup, charts, competition, config, db, notify, presets, runner, stats, tech, updates
+from . import auth, backup, charts, competition, config, db, notify, presets, runner, stats, tech, updates, weekplan
 from .scraper import Rules, test_shop
 
 log = logging.getLogger("web")
@@ -301,6 +301,16 @@ def shop_offer(req, q, sid):
     period = period_of(q, "30")
     return render("offer.html", req, **shop_ctx(shop, "offer", o=stats.offer_changes(shop, period),
                                                 period=period))
+
+
+@route("GET", r"/shop/(\d+)/week")
+def shop_week(req, q, sid):
+    shop = shop_or_404(sid)
+    try:
+        off = max(-1, min(3, int(q.get("w", "0"))))
+    except ValueError:
+        off = 0
+    return render("week.html", req, **shop_ctx(shop, "week", wk=weekplan.plan(shop, off)))
 
 
 @route("GET", r"/shop/(\d+)/noprice")
