@@ -10,7 +10,7 @@
   {{ kpi('Wartość wg ostatniej ceny', z.est_value|money, foot=(z.n_had_price|num ~ ' produktów miało wcześniej cenę'), target='#s-noprice') }}
 </div>
 
-<section id="s-noprice" class="card">
+<section id="s-noprice" class="card kpi-src">
   <div class="card-head">
     <h2>{{ icon('alert') }} Na stanie, a cena zerowa lub brak ceny</h2>
     <div class="actions">{{ csv(shop, 'noprice') }}</div>

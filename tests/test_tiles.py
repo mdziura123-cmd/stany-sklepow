@@ -8,6 +8,8 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ["DATA_DIR"] = tempfile.mkdtemp()
 
+from bs4 import BeautifulSoup  # noqa: E402
+
 from app import db, presets, stats, web  # noqa: E402
 from app.scraper import Item  # noqa: E402
 
@@ -38,6 +40,11 @@ def test_every_tile_points_somewhere():
         for t in targets:
             assert f'id="{t}"' in html, f"{name}: brak sekcji #{t}"
         assert len(tiles) == len(targets) + len(links), name
+        # każda ukryta sekcja (widoczna tylko w oknie) musi być osiągalna z kafelka
+        soup = BeautifulSoup(html, "lxml")
+        for el in soup.select(".kpi-src"):
+            ids = {el.get("id")} | {p.get("id") for p in el.parents if p.get("id")}
+            assert ids & set(targets), f"{name}: ukryta sekcja #{el.get('id')} bez kafelka"
     assert 'id="kpi-dialog"' in pages["sprzedaż"]
 
 

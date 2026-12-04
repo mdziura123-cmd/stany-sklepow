@@ -47,7 +47,7 @@
   </section>
 </div>
 
-<section id="s-upcoming" class="card mt">
+<section id="s-upcoming" class="card mt kpi-src">
   <div class="card-head">
     <h2>{{ icon('truck') }} Najbliższe dostawy</h2>
     <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-inc" style="width:180px;margin:0">{{ csv(shop, 'incoming') }}</div>
@@ -84,7 +84,7 @@
     Gwiazdka dodaje produkt do obserwowanych – dostaniesz powiadomienie, gdy termin się przesunie albo towaru zabraknie przed dostawą.</p>
 </section>
 
-<section id="s-punct" class="card">
+<section id="s-punct" class="card kpi-src">
   <div class="card-head"><h2>{{ icon('check') }} Czy dostawy przychodzą na czas</h2></div>
   <div class="card-body flush tbl-wrap tall">
     {% if not inc.history %}{{ empty('Jeszcze nic do porównania', 'Gdy zapowiedziana dostawa zniknie ze strony, aplikacja sprawdzi, kiedy stan naprawdę wzrósł.', 'clock') }}{% else %}

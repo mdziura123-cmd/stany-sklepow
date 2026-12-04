@@ -32,7 +32,7 @@
   </section>
 </div>
 
-<section id="s-products" class="card mt">
+<section id="s-products" class="card mt kpi-src">
   <div class="card-head">
     <h2>Produkty</h2>
     <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-top" style="width:180px;margin:0">{{ csv(shop, 'sales', period) }}</div>
@@ -117,7 +117,7 @@
 </section>
 {% endif %}
 
-<section class="card mt" id="duze">
+<section class="card mt kpi-src" id="duze">
   <div class="card-head">
     <h2>{{ icon('zap') }} Duże zamówienia</h2>
     <div class="actions"><span class="hint">≥ {{ (shop.config.stats or {}).big_value or 500 }} zł albo ≥ {{ (shop.config.stats or {}).big_mult or 4 }}× typowa sprzedaż</span>{{ csv(shop, 'big', period) }}</div>

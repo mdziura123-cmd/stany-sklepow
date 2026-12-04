@@ -12,11 +12,11 @@
   {{ kpi('Zmiany cen', o.prices|length|string, foot=(o.prices|selectattr('pct')|selectattr('pct', 'gt', 0)|list|length) ~ ' w górę · ' ~ (o.prices|selectattr('pct')|selectattr('pct', 'lt', 0)|list|length) ~ ' w dół', target='#s-prices') }}
   {{ kpi('Nowe produkty', o.new|length|string, target='#s-new') }}
   {{ kpi('Zniknęły z oferty', o.gone|length|string, target='#s-gone') }}
-  {{ kpi('Wyprzedane / wróciły', (o.sold_out|length) ~ ' / ' ~ (o.back|length), target='#s-soldout') }}
+  {{ kpi('Wyprzedane / wróciły', (o.sold_out|length) ~ ' / ' ~ (o.back|length), target='#s-soldback') }}
 </div>
 
 <div class="grid g2">
-  <section id="s-prices" class="card">
+  <section id="s-prices" class="card kpi-src">
     <div class="card-head"><h2>{{ icon('tag') }} Zmiany cen</h2>{{ csv(shop, 'prices', period) }}</div>
     <div class="card-body flush tbl-wrap tall">
       {% if not o.prices %}{{ empty('Bez zmian cen w tym okresie', '', 'tag') }}{% else %}
@@ -51,7 +51,7 @@
 </div>
 
 <div class="grid g2 mt">
-  <section id="s-new" class="card">
+  <section id="s-new" class="card kpi-src">
     <div class="card-head"><h2>{{ icon('plus') }} Nowe w ofercie</h2></div>
     <div class="card-body flush tbl-wrap tall">
       {% if not o.new %}{{ empty('Brak nowych produktów', '', 'box') }}{% else %}
@@ -61,7 +61,7 @@
       {% endif %}
     </div>
   </section>
-  <section id="s-gone" class="card">
+  <section id="s-gone" class="card kpi-src">
     <div class="card-head"><h2>{{ icon('x') }} Zniknęły z oferty</h2></div>
     <div class="card-body flush tbl-wrap tall">
       {% if not o.gone_reliable and o.gone %}<div class="alert warn" style="margin:8px 14px">{{ icon('alert') }}Ostatnie pobranie było niepełne – część produktów może tylko chwilowo nie być widoczna.</div>{% endif %}
@@ -74,8 +74,8 @@
   </section>
 </div>
 
-<div class="grid g2 mt">
-  <section id="s-soldout" class="card">
+<div class="grid g2 mt" id="s-soldback">
+  <section id="s-soldout" class="card kpi-src">
     <div class="card-head"><h2>Wyprzedane do zera</h2></div>
     <div class="card-body flush tbl-wrap tall">
       {% if not o.sold_out %}{{ empty('Brak', '', 'check') }}{% else %}
@@ -85,7 +85,7 @@
       {% endif %}
     </div>
   </section>
-  <section id="s-back" class="card">
+  <section id="s-back" class="card kpi-src">
     <div class="card-head"><h2>Wróciły na stan</h2></div>
     <div class="card-body flush tbl-wrap tall">
       {% if not o.back %}{{ empty('Brak', '', 'box') }}{% else %}

@@ -15,7 +15,7 @@
 <div class="alert">{{ icon('refresh') }}<div>Trwa: <b>{{ s.running.shop }}</b> · etap <code>{{ s.running.source }}</code>{% if s.running.page %} · strona {{ s.running.page }}{% endif %}{% if s.running.found %} · {{ s.running.found|num }}{% endif %}</div></div>
 {% endif %}
 {% if t.last_good and t.since_good is not none and t.since_good > 13 * 3600 %}
-<div class="alert bad">{{ icon('alert') }}<div>Ostatni udany odczyt skończył się {{ t.since_good|dur }} temu ({{ t.last_good.all_end.strftime('%d.%m %H:%M') }}). Sprawdź log poniżej.</div></div>
+<div class="alert bad">{{ icon('alert') }}<div>Ostatni udany odczyt skończył się {{ t.since_good|dur }} temu ({{ t.last_good.all_end.strftime('%d.%m %H:%M') }}). Szczegóły w kafelku „Skuteczność” (log pobrań).</div></div>
 {% endif %}
 
 {% if not t.runs %}
@@ -44,7 +44,7 @@
   </div>
 </section>
 
-<section id="s-slots" class="card">
+<section id="s-slots" class="card kpi-src">
   <div class="card-head"><h2>{{ icon('clock') }} Według godziny harmonogramu</h2></div>
   <div class="card-body flush tbl-wrap">
   <table>
@@ -66,7 +66,7 @@
   </div>
 </section>
 
-<section id="s-missing" class="card">
+<section id="s-missing" class="card kpi-src">
   <div class="card-head"><h2>{{ icon('alert') }} Brakujące odczyty</h2>
     {% if t.coverage.from %}<span class="hint">od {{ t.coverage.from.strftime('%d.%m.%Y') }}, godziny {{ run_hours_txt }}</span>{% endif %}</div>
   <div class="card-body flush tbl-wrap">
@@ -87,7 +87,7 @@
   </div>
 </section>
 
-<section id="s-log" class="card">
+<section id="s-log" class="card kpi-src">
   <div class="card-head"><h2>{{ icon('list') }} Log pobrań</h2>
     <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-runs" style="width:180px;margin:0"></div></div>
   <div class="card-body flush tbl-wrap tall">
@@ -121,7 +121,7 @@
 {% endif %}
 
 {% if t.complete %}
-<section id="s-complete" class="card">
+<section id="s-complete" class="card kpi-src">
   <div class="card-head"><h2>{{ icon('check') }} Kompletność odczytów</h2><span class="hint">odczytane produkty wobec licznika „produktów w katalogu” na stronie sklepu</span></div>
   <div class="card-body flush tbl-wrap">
   <table>

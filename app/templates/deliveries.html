@@ -71,7 +71,7 @@
 {% endif %}
 
 {% set b = d.bigger %}
-<section id="s-bigger" class="card mt">
+<section id="s-bigger" class="card mt kpi-src">
   <div class="card-head">
     <h2>{{ icon('trend') }} Zwiększone dostawy</h2>
     <div class="actions"><span class="hint hide-m">większe o co najmniej {{ b.min_pct|num }}% od typowej dostawy produktu</span>
@@ -118,7 +118,7 @@
   <div class="card-body" style="padding-top:0"><p class="hint" style="margin:0">Wzrost stanu między odczytami to dostawa pomniejszona o sprzedaż w tym czasie, więc rzeczywista dostawa mogła być trochę większa. „Rekord” – największa dostawa tego produktu w historii odczytów.</p></div>
 </section>
 
-<section id="s-arrived" class="card mt">
+<section id="s-arrived" class="card mt kpi-src">
   <div class="card-head">
     <h2>Co przyszło</h2>
     <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-del" style="width:180px;margin:0">{{ csv(shop, 'deliveries', period) }}</div>

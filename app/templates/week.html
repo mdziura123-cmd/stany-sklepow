@@ -96,14 +96,14 @@
     <div class="wlegend"><span class="small muted">Producenci w tym tygodniu:</span>
       {% for b in wk.brands %}<button type="button" class="bchip c{{ b.color }}" data-brand="{{ b.name }}">{{ b.name }} <b>{{ b.n }}</b></button>{% endfor %}
       {% if wk.n_no_brand %}<span class="bchip unk">nieznany <b>{{ wk.n_no_brand }}</b></span>{% endif %}
-      <button type="button" class="bchip clear" data-brand="">pokaż wszystkie</button>
+      <button type="button" class="bchip clear" data-brand="">pokaż wszystkie dostawy</button>
     </div>
     {% endif %}
-    <p class="hint">Liczba produktów, których dostawy można się spodziewać danego dnia, i ich producenci. Kliknij producenta, żeby zobaczyć w tabeli tylko jego produkty. Spóźnione zapowiedzi i prognozy są przypisane do dzisiaj. „?” – producent jeszcze nieznany (strona produktu nie była sprawdzana).</p>
+    <p class="hint">Liczba produktów, których dostawy można się spodziewać danego dnia, i ich producenci. Kliknij dzień, żeby zobaczyć jego towar, albo producenta, żeby zobaczyć jego dostawy w tym tygodniu. Spóźnione zapowiedzi i prognozy są przypisane do dzisiaj. „?” – producent jeszcze nieznany (strona produktu nie była sprawdzana).</p>
   </div>
 </section>
 
-<section id="s-week" class="card">
+<section id="s-week" class="card kpi-src">
   <div class="card-head"><h2>{{ icon('truck') }} Zbliżające się dostawy</h2>
     <div class="actions"><input type="search" class="tbl-search" placeholder="Szukaj nazwy lub kodu…" data-filter="#t-week"></div></div>
   <div class="card-body flush tbl-wrap tall">
@@ -177,11 +177,8 @@
 })();
 document.querySelectorAll(".bchip[data-brand]").forEach((b) => b.addEventListener("click", (e) => {
   e.stopPropagation();
-  const inp = document.querySelector('input[data-filter="#t-week"]');
-  if (!inp) return;
-  inp.value = b.dataset.brand;
-  inp.dispatchEvent(new Event("input"));
-  if (b.dataset.brand) document.getElementById("t-week").scrollIntoView({behavior: "smooth", block: "start"});
+  const brand = b.dataset.brand;
+  window.openKpiDialog("#s-week", brand ? "Dostawy w tygodniu – " + brand : "Wszystkie dostawy w tygodniu", brand);
 }));
 </script>
 {% endblock %}

@@ -17,7 +17,7 @@
   </div>
 </section>
 
-<section id="s-supply" class="card">
+<section id="s-supply" class="card kpi-src">
   <div class="card-head">
     <h2>{{ icon('clock') }} Na ile dni starczy towaru</h2>
     <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-sup" style="width:180px;margin:0">{{ csv(shop, 'supply') }}</div>
@@ -45,7 +45,7 @@
   <p class="hint" style="padding:0 18px 14px">Średnia z ostatnich 30 dni (albo krócej, jeśli historia jest krótsza). Gwiazdka dodaje produkt do obserwowanych.</p>
 </section>
 
-<section id="s-dead" class="card">
+<section id="s-dead" class="card kpi-src">
   <div class="card-head">
     <h2>{{ icon('box') }} Martwy towar</h2>
     <div class="actions">
@@ -70,7 +70,7 @@
   </div>
 </section>
 
-<section class="card" id="kategorie-mag">
+<section class="card kpi-src" id="kategorie-mag">
   <div class="card-head"><h2>Magazyn wg kategorii</h2></div>
   <div class="card-body flush tbl-wrap">
     <table>

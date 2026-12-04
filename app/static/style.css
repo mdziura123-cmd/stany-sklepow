@@ -412,3 +412,7 @@ tr.muted td { color: var(--muted); }
 .flash { animation: flash 1.6s ease-out; }
 #kd-body table { width: 100%; }
 .kd-cap { margin: 14px 18px 6px; font-size: .85rem; color: var(--text-2); }
+
+/* tabele dostępne tylko z kafelków – ukryte na stronie */
+.kpi-src { display: none !important; }
+.grid:not(:has(> :not(.kpi-src))) { display: none; }

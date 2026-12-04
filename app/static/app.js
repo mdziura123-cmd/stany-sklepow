@@ -110,11 +110,12 @@
     el.scrollIntoView({behavior: "smooth", block: "start"});
     el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
   };
-  const openKpi = (tile) => {
+  const openKpi = (tile, query) => {
     const target = document.querySelector(tile.dataset.kpiTarget);
     if (!target) return;
+    const hiddenSrc = !!target.closest(".kpi-src") || target.matches(".grid") && !target.querySelector(":scope > :not(.kpi-src)");
     const tables = target.matches("table") ? [target] : [...target.querySelectorAll("table")];
-    if (!dlg || !tables.length) { flash(target); return; }
+    if (!dlg || (!tables.length && !hiddenSrc)) { flash(target); return; }
     const body = document.getElementById("kd-body"), search = document.getElementById("kd-search");
     const LIMIT = 300;
     body.innerHTML = "";
@@ -132,22 +133,40 @@
       total += rows.length;
       rows.slice(Math.max(0, LIMIT - shown)).forEach((tr) => tr.remove());
       shown += Math.min(rows.length, Math.max(0, LIMIT - shown));
-      if (tables.length > 1) {   // kilka tabel w sekcji – nad każdą jej nagłówek
-        const h = table.closest("div")?.parentElement?.querySelector("h3");
+      if (tables.length > 1) {   // kilka tabel – nad każdą jej nagłówek (h3 nad tabelą albo tytuł sekcji)
+        const wrap = table.closest(".tbl-wrap");
+        let h = wrap && wrap.previousElementSibling && wrap.previousElementSibling.matches("h3") ? wrap.previousElementSibling : null;
+        if (!h) h = table.closest("section")?.querySelector(".card-head h2");
         if (h) { const cap = document.createElement("h4"); cap.className = "kd-cap"; cap.textContent = h.textContent.trim(); body.appendChild(cap); }
       }
       body.appendChild(copy);
     });
-    if (!total) body.innerHTML = '<p class="muted" style="padding:16px 18px">Brak pozycji.</p>';
+    if (!total) {
+      // pusta lista: pokaż komunikat z ukrytej sekcji (np. „Nic nie zniknęło”)
+      const msgs = [...target.querySelectorAll(".empty, .card-body .hint, .alert")].map((e) => e.cloneNode(true));
+      body.innerHTML = "";
+      if (msgs.length) msgs.forEach((m) => { m.style.margin = "14px 18px"; body.appendChild(m); });
+      else body.innerHTML = '<p class="muted" style="padding:16px 18px">Brak pozycji w tym okresie.</p>';
+    }
     const rows = {length: total};
     document.getElementById("kd-title").textContent = tile.dataset.kpiTitle || "";
     const v = tile.querySelector(".value")?.textContent.trim() || "";
     document.getElementById("kd-sub").textContent =
       v + (total > LIMIT ? ` · pokazano ${LIMIT} z ${total} pozycji` : ` · ${total} pozycji`);
-    search.value = "";
-    search.parentElement.style.display = rows.length > 6 ? "" : "none";
-    document.getElementById("kd-go").onclick = () => { dlg.close(); flash(target); };
+    search.value = query || "";
+    search.parentElement.style.display = rows.length > 6 || query ? "" : "none";
+    const go = document.getElementById("kd-go");
+    go.style.display = hiddenSrc ? "none" : "";
+    go.onclick = () => { dlg.close(); flash(target); };
     dlg.showModal();
+    if (query) search.dispatchEvent(new Event("input"));
+  };
+  // do użycia z innych miejsc strony (np. znaczniki producentów w „Ten tydzień”)
+  window.openKpiDialog = (target, title, query) => {
+    const fake = document.createElement("div");
+    fake.dataset.kpiTarget = target;
+    fake.dataset.kpiTitle = title;
+    openKpi(fake, query);
   };
   document.querySelectorAll(".kpi[data-kpi-target]").forEach((tile) => {
     tile.addEventListener("click", () => openKpi(tile));
