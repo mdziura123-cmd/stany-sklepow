@@ -11,20 +11,20 @@
 
 {% if not ov.enough %}
 <div class="kpis">
-  {{ kpi('Produktów', ov.products|num) }}
-  {{ kpi('Wartość magazynu', ov.stock_value|money(0)) }}
+  {{ kpi('Produktów', ov.products|num, href='/shop/' ~ shop.id ~ '/products') }}
+  {{ kpi('Wartość magazynu', ov.stock_value|money(0), href='/shop/' ~ shop.id ~ '/stock') }}
 </div>
 {{ not_enough(ov.range) }}
 {% else %}
 <div class="kpis">
-  {{ kpi('Wartość sprzedaży (netto)', ov.t.value|money(0), ov.delta.value, dotvar='--series-1') }}
-  {{ kpi('Sprzedane sztuki', ov.t.sold|num, ov.delta.sold, ov.t.sold_products|num ~ ' produktów') }}
-  {{ kpi('Przybyło w dostawach', ov.t.delivered|num, ov.delta.delivered, ov.t.deliv_products|num ~ ' produktów', dotvar='--series-2') }}
-  {{ kpi('Wartość magazynu', ov.stock_value|money(0), ov.delta.stock_value, ov.products|num ~ ' produktów') }}
+  {{ kpi('Wartość sprzedaży (netto)', ov.t.value|money(0), ov.delta.value, dotvar='--series-1', target='#s-top') }}
+  {{ kpi('Sprzedane sztuki', ov.t.sold|num, ov.delta.sold, ov.t.sold_products|num ~ ' produktów', target='#s-top') }}
+  {{ kpi('Przybyło w dostawach', ov.t.delivered|num, ov.delta.delivered, ov.t.deliv_products|num ~ ' produktów', dotvar='--series-2', href='/shop/' ~ shop.id ~ '/deliveries' ~ '?period=' ~ period) }}
+  {{ kpi('Wartość magazynu', ov.stock_value|money(0), ov.delta.stock_value, ov.products|num ~ ' produktów', href='/shop/' ~ shop.id ~ '/stock') }}
 </div>
 
 <div class="grid g-2-1">
-  <section class="card">
+  <section id="s-chart" class="card">
     <div class="card-head">
       <h2>Sprzedaż i dostawy dzień po dniu</h2>
       <div class="legend"><span><i style="background:var(--series-1)"></i>sprzedane szt.</span><span><i style="background:var(--series-2)"></i>dostawy szt.</span></div>
@@ -37,7 +37,7 @@
     </div>
   </section>
 
-  <section class="card">
+  <section id="s-low" class="card">
     <div class="card-head"><h2>{{ icon('alert') }} Kończy się</h2><a class="small" href="/shop/{{ shop.id }}/stock">wszystkie →</a></div>
     <div class="card-body flush">
       {% if not ov.low %}{{ empty('Nic się nie kończy', 'Żaden sprzedawany produkt nie skończy się w ciągu 14 dni.', 'check') }}{% else %}
@@ -58,7 +58,7 @@
 </div>
 
 <div class="grid g2 mt">
-  <section class="card">
+  <section id="s-top" class="card">
     <div class="card-head"><h2>Najlepiej sprzedające się</h2><a class="small" href="/shop/{{ shop.id }}/sales?period={{ period }}">więcej →</a></div>
     <div class="card-body flush">
       {% if not ov.top %}{{ empty('Brak sprzedaży w tym okresie') }}{% else %}
@@ -75,7 +75,7 @@
     </div>
   </section>
 
-  <section class="card">
+  <section id="s-cats" class="card">
     <div class="card-head"><h2>Kategorie</h2><a class="small" href="/shop/{{ shop.id }}/sales?period={{ period }}#kategorie">więcej →</a></div>
     <div class="card-body flush">
       {% if not ov.categories %}{{ empty('Brak sprzedaży w tym okresie') }}{% else %}
@@ -95,7 +95,7 @@
 </div>
 
 {% if ov.big %}
-<section class="card mt">
+<section id="s-big" class="card mt">
   <div class="card-head"><h2>{{ icon('zap') }} Duże zamówienia</h2><a class="small" href="/shop/{{ shop.id }}/sales?period={{ period }}#duze">więcej →</a></div>
   <div class="card-body flush">
     <table>

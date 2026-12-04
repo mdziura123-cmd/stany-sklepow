@@ -5,12 +5,12 @@
 {% include "_shophead.html" %}
 
 <div class="kpis">
-  {{ kpi('Na stanie bez ceny', z.n|num, foot=('cena 0: ' ~ z.n_zero|num ~ ' · brak ceny: ' ~ z.n_missing|num), dotvar='--warn') }}
-  {{ kpi('Sztuk na stanie', z.units|num) }}
-  {{ kpi('Wartość wg ostatniej ceny', z.est_value|money, foot=(z.n_had_price|num ~ ' produktów miało wcześniej cenę')) }}
+  {{ kpi('Na stanie bez ceny', z.n|num, foot=('cena 0: ' ~ z.n_zero|num ~ ' · brak ceny: ' ~ z.n_missing|num), dotvar='--warn', target='#s-noprice') }}
+  {{ kpi('Sztuk na stanie', z.units|num, target='#s-noprice') }}
+  {{ kpi('Wartość wg ostatniej ceny', z.est_value|money, foot=(z.n_had_price|num ~ ' produktów miało wcześniej cenę'), target='#s-noprice') }}
 </div>
 
-<section class="card">
+<section id="s-noprice" class="card">
   <div class="card-head">
     <h2>{{ icon('alert') }} Na stanie, a cena zerowa lub brak ceny</h2>
     <div class="actions">{{ csv(shop, 'noprice') }}</div>

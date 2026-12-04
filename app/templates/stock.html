@@ -4,12 +4,12 @@
 {% block content %}
 {% include "_shophead.html" %}
 <div class="kpis">
-  {{ kpi('Wartość magazynu', st.stock_value|money(0), dotvar='--series-1') }}
-  {{ kpi('Kończy się w 7 dni', st.supply|selectattr('days_left', 'le', 7)|list|length|string) }}
-  {{ kpi('Bez ruchu ' ~ st.dead_days ~ '+ dni', st.dead.count|default(0)|num, foot=st.dead.total_value|money(0) if st.dead.count else '') }}
+  {{ kpi('Wartość magazynu', st.stock_value|money(0), dotvar='--series-1', target='#kategorie-mag') }}
+  {{ kpi('Kończy się w 7 dni', st.supply|selectattr('days_left', 'le', 7)|list|length|string, target='#s-supply') }}
+  {{ kpi('Bez ruchu ' ~ st.dead_days ~ '+ dni', st.dead.count|default(0)|num, foot=st.dead.total_value|money(0) if st.dead.count else '', target='#s-dead') }}
 </div>
 
-<section class="card">
+<section id="s-chart" class="card">
   <div class="card-head"><h2>Wartość magazynu w czasie</h2></div>
   <div class="card-body">
     {{ charts.line_chart(st.value_series|map('first')|list, [{'name': 'Wartość', 'var': '--series-1', 'values': st.value_series|map('last')|list}], area=true, unit=' zł') }}
@@ -17,7 +17,7 @@
   </div>
 </section>
 
-<section class="card">
+<section id="s-supply" class="card">
   <div class="card-head">
     <h2>{{ icon('clock') }} Na ile dni starczy towaru</h2>
     <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-sup" style="width:180px;margin:0">{{ csv(shop, 'supply') }}</div>
@@ -45,7 +45,7 @@
   <p class="hint" style="padding:0 18px 14px">Średnia z ostatnich 30 dni (albo krócej, jeśli historia jest krótsza). Gwiazdka dodaje produkt do obserwowanych.</p>
 </section>
 
-<section class="card">
+<section id="s-dead" class="card">
   <div class="card-head">
     <h2>{{ icon('box') }} Martwy towar</h2>
     <div class="actions">
@@ -70,7 +70,7 @@
   </div>
 </section>
 
-<section class="card">
+<section class="card" id="kategorie-mag">
   <div class="card-head"><h2>Magazyn wg kategorii</h2></div>
   <div class="card-body flush tbl-wrap">
     <table>

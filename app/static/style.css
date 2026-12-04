@@ -392,7 +392,8 @@ tr.muted td { color: var(--muted); }
 .wdialog::backdrop { background: rgb(15 20 30 / 45%); }
 .wdialog[open] { display: flex; flex-direction: column; }
 .wd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 18px 8px; }
-.wd-head h3 { margin: 0; text-transform: capitalize; }
+.wd-head h3 { margin: 0; }
+#wd-title { text-transform: capitalize; }
 .wd-actions { display: flex; gap: 6px; }
 .wd-search { padding: 0 18px 10px; }
 .wd-search input { width: 100%; max-width: 100%; box-sizing: border-box; margin: 0; padding: 7px 10px; font-size: .88rem; }
@@ -400,3 +401,14 @@ tr.muted td { color: var(--muted); }
 .wd-body { min-height: 0; flex: 1 1 auto; }
 .wd-body { overflow: auto; border-top: 1px solid var(--line); }
 .btn.small { padding: 5px 10px; font-size: .8rem; }
+
+/* interaktywne kafelki */
+.kpi-link { cursor: pointer; text-decoration: none; color: inherit; transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease; }
+.kpi-link:hover, .kpi-link:focus-visible { transform: translateY(-2px); box-shadow: 0 8px 20px rgb(0 0 0 / 9%); border-color: var(--accent); outline: none; }
+.kpi .kpi-go { margin-left: auto; padding-left: 6px; color: var(--muted); font-size: .85rem; opacity: .6; }
+.kpi-link:hover .kpi-go { color: var(--accent); opacity: 1; }
+.kpi .label { display: flex; align-items: center; gap: 6px; }
+@keyframes flash { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
+.flash { animation: flash 1.6s ease-out; }
+#kd-body table { width: 100%; }
+.kd-cap { margin: 14px 18px 6px; font-size: .85rem; color: var(--text-2); }

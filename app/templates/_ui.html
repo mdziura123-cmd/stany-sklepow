@@ -46,12 +46,18 @@
 {%- endif -%}
 {%- endmacro %}
 
-{% macro kpi(label, value, d=none, foot='', dotvar='', invert=false) -%}
-<div class="kpi">
-  <div class="label">{% if dotvar %}<span class="dot" style="background:var({{ dotvar }})"></span>{% endif %}{{ label }}</div>
+{#- kpi: href = przejście do innej strony; target = selektor sekcji na tej stronie (okno z jej tabelą);
+    rows = selektor wierszy pokazywanych w oknie (np. „.cover-short”) -#}
+{% macro kpi(label, value, d=none, foot='', dotvar='', invert=false, href='', target='', rows='') -%}
+{%- set tag = 'a' if href else 'div' -%}
+<{{ tag }} class="kpi{{ ' kpi-link' if href or target }}"
+  {%- if href %} href="{{ href }}"{% endif %}
+  {%- if target %} role="button" tabindex="0" data-kpi-target="{{ target }}"{% if rows %} data-kpi-rows="{{ rows }}"{% endif %} data-kpi-title="{{ label }}"{% endif %}>
+  <div class="label">{% if dotvar %}<span class="dot" style="background:var({{ dotvar }})"></span>{% endif %}{{ label }}
+    {%- if href or target %}<span class="kpi-go" aria-hidden="true">{{ '↗' if href else '⤢' }}</span>{% endif %}</div>
   <div class="value" title="{{ value }}">{{ value }}</div>
   <div class="foot">{{ delta(d, invert) }}{% if foot %}<span>{{ foot }}</span>{% endif %}</div>
-</div>
+</{{ tag }}>
 {%- endmacro %}
 
 {% macro periods(period, base, keys=('1','7','30','90','all')) -%}

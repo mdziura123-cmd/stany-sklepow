@@ -65,6 +65,17 @@
     </div>
   </div>
 </div>
+<dialog id="kpi-dialog" class="wdialog">
+  <div class="wd-head">
+    <div><h3 id="kd-title"></h3><div class="small muted" id="kd-sub"></div></div>
+    <div class="wd-actions">
+      <button type="button" class="btn ghost small" id="kd-go">{{ icon('list') }}Przejdź do sekcji</button>
+      <button type="button" class="btn ghost small" id="kd-close" aria-label="Zamknij">{{ icon('x') }}</button>
+    </div>
+  </div>
+  <div class="wd-search"><input type="search" id="kd-search" placeholder="Szukaj nazwy lub kodu…"></div>
+  <div class="tbl-wrap wd-body" id="kd-body"></div>
+</dialog>
 <script src="/static/app.js?v={{ VERSION }}{{ GIT_SHA }}"></script>
 </body>
 </html>

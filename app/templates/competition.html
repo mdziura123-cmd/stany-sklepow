@@ -47,17 +47,17 @@
 {% set t = r.t %}
 {% set t_orders = r.counters|sum(attribute='total') %}
 <div class="kpis">
-  {{ kpi('Monitorowane sklepy', r.n_shops|string, foot=(r.n_enabled ~ ' z automatycznym pobieraniem'), dotvar='--series-1') }}
-  {{ kpi('Produkty w ofercie', r.n_products|num, foot=(r.n_watched|num ~ ' obserwowanych')) }}
-  {{ kpi('Zmiany cen', t.price|num, foot=(t.price_up|num ~ ' w górę · ' ~ t.price_down|num ~ ' w dół')) }}
-  {{ kpi('Wyprzedane', t.sold_out|num, foot=('wróciło do sprzedaży: ' ~ t.back|num)) }}
-  {{ kpi('Nowe / usunięte', t.new|num ~ ' / ' ~ t.removed|num, foot=('wróciło do oferty: ' ~ t.relisted|num)) }}
+  {{ kpi('Monitorowane sklepy', r.n_shops|string, foot=(r.n_enabled ~ ' z automatycznym pobieraniem'), dotvar='--series-1', target='#c-compare') }}
+  {{ kpi('Produkty w ofercie', r.n_products|num, foot=(r.n_watched|num ~ ' obserwowanych'), target='#c-compare') }}
+  {{ kpi('Zmiany cen', t.price|num, foot=(t.price_up|num ~ ' w górę · ' ~ t.price_down|num ~ ' w dół'), target='#c-prices') }}
+  {{ kpi('Wyprzedane', t.sold_out|num, foot=('wróciło do sprzedaży: ' ~ t.back|num), target='#c-soldout') }}
+  {{ kpi('Nowe / usunięte', t.new|num ~ ' / ' ~ t.removed|num, foot=('wróciło do oferty: ' ~ t.relisted|num), target='#c-new') }}
   {% if r.counters %}
-  {{ kpi('Zamówienia (licznik)', t_orders|num if t_orders is defined else '–', foot='z licznika na stronie sklepu') }}
+  {{ kpi('Zamówienia (licznik)', t_orders|num if t_orders is defined else '–', foot='z licznika na stronie sklepu', target='#c-orders') }}
   {% else %}
-  {{ kpi('Odczyty w okresie', r.n_readings|num, foot=('zmian łącznie: ' ~ t.n|num)) }}
+  {{ kpi('Odczyty w okresie', r.n_readings|num, foot=('zmian łącznie: ' ~ t.n|num), target='#c-compare') }}
   {% endif %}
-  {{ kpi('Na zapytanie', r.n_on_request|num, foot=('przeszło: ' ~ t.on_request|num ~ ' · wróciło na magazyn: ' ~ t.stocked|num)) }}
+  {{ kpi('Na zapytanie', r.n_on_request|num, foot=('przeszło: ' ~ t.on_request|num ~ ' · wróciło na magazyn: ' ~ t.stocked|num), target='#c-onreq') }}
 </div>
 
 {% if not r.has_data %}
@@ -84,7 +84,7 @@
 </section>
 
 {% if r.counters %}
-<section class="card">
+<section id="c-orders" class="card">
   <div class="card-head"><h2>{{ icon('box') }} Zamówienia z licznika sklepu</h2><span class="hint">licznik „zrealizowanych zamówień” ze strony sklepu</span></div>
   <div class="card-body flush tbl-wrap">
   <table>
@@ -158,7 +158,7 @@
 
 {% if r.hist %}
 <div class="grid g2">
-  <section class="card">
+  <section id="c-stockhist" class="card">
     <div class="card-head"><h2>Historia zmian stanów</h2></div>
     <div class="card-body">
       {{ charts.line_chart(r.hist.labels, r.hist.stock, height=220, unit=' szt.') }}
@@ -187,7 +187,7 @@
   </div>
 </section>
 
-<section class="card">
+<section id="c-compare" class="card">
   <div class="card-head"><h2>{{ icon('store') }} Porównanie sklepów</h2></div>
   <div class="card-body flush tbl-wrap">
   <table>
@@ -213,7 +213,7 @@
   </div>
 </section>
 
-<section class="card">
+<section id="c-prices" class="card">
   <div class="card-head"><h2>{{ icon('tag') }} Zmiany cen</h2>
     <form method="get" action="/competition" class="actions">
       {% for k in ('period', 'from', 'to', 'shops', 'watched', 'metric') if q[k] %}<input type="hidden" name="{{ k }}" value="{{ q[k] }}">{% endfor %}
@@ -236,7 +236,7 @@
 </section>
 
 <div class="grid g2">
-  <section class="card">
+  <section id="c-soldout" class="card">
     <div class="card-head"><h2>{{ icon('x') }} Zniknęły ze sprzedaży</h2><span class="hint">wyprzedane w okresie</span></div>
     <div class="card-body flush tbl-wrap tall">
       {% if not r.sold_out %}{{ empty('Nic się nie wyprzedało', '', 'check') }}{% else %}
@@ -257,7 +257,7 @@
 </div>
 
 <div class="grid g2">
-  <section class="card">
+  <section id="c-new" class="card">
     <div class="card-head"><h2>{{ icon('plus') }} Nowe produkty</h2></div>
     <div class="card-body flush tbl-wrap tall">
       {% if not r.new %}{{ empty('Brak nowych produktów', '', 'box') }}{% else %}
@@ -278,7 +278,7 @@
 </div>
 
 <div class="grid g2">
-  <section class="card">
+  <section id="c-onreq" class="card">
     <div class="card-head"><h2>{{ icon('clock') }} Przeszły na „na zapytanie”</h2><span class="hint">sklep przestał trzymać na magazynie</span></div>
     <div class="card-body flush tbl-wrap tall">
       {% if not r.on_request_list %}{{ empty('Brak takich zmian', 'Zmiany statusu „na zapytanie” są zapisywane od tej wersji aplikacji.', 'check') }}{% else %}

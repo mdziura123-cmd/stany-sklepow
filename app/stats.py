@@ -79,7 +79,33 @@ def sale_day(prev: dict, r) -> str:
     return prev.get(r["day"]) or _shift(r["day"], -1)
 
 
+_CH_CACHE: dict = {}
+_CH_CACHE_MAX = 48
+
+
+def _data_version(shop_id: int):
+    """Zmienia się przy każdym nowym odczycie albo zmianie – wtedy pamięć podręczna jest nieaktualna."""
+    c = db.conn()
+    return (c.execute("SELECT MAX(id) FROM changes").fetchone()[0],
+            c.execute("SELECT MAX(ts) FROM readings WHERE shop_id=?", (shop_id,)).fetchone()[0])
+
+
 def changes(shop_id: int, d_from: str, d_to: str, kinds=("sale", "delivery")):
+    """Zmiany sklepu w zakresie dni. Wynik jest pamiętany do następnego odczytu – jedna strona
+    (i przechodzenie między zakładkami) wielokrotnie pyta o te same zakresy."""
+    key = (shop_id, d_from, d_to, tuple(kinds))
+    ver = _data_version(shop_id)
+    hit = _CH_CACHE.get(key)
+    if hit is not None and hit[0] == ver:
+        return hit[1]
+    rows = _changes_query(shop_id, d_from, d_to, kinds)
+    if len(_CH_CACHE) >= _CH_CACHE_MAX:
+        _CH_CACHE.pop(next(iter(_CH_CACHE)))
+    _CH_CACHE[key] = (ver, rows)
+    return rows
+
+
+def _changes_query(shop_id: int, d_from: str, d_to: str, kinds):
     marks = ",".join("?" * len(kinds))
     return db.conn().execute(
         f"""SELECT c.*, p.name, p.category, p.code, p.url, p.cur_stock, p.cur_price

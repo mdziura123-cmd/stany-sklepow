@@ -24,16 +24,16 @@
 
 <div class="kpis">
   {{ kpi('Skuteczność', ('%.0f'|format(t.success_pct) ~ '%') if t.success_pct is not none else '–',
-         foot=(t.counts['ok'] ~ ' ok · ' ~ t.counts['częściowy'] ~ ' częśc. · ' ~ (t.counts['błąd'] + t.counts['przerwany']) ~ ' nieudane'), dotvar='--good') }}
+         foot=(t.counts['ok'] ~ ' ok · ' ~ t.counts['częściowy'] ~ ' częśc. · ' ~ (t.counts['błąd'] + t.counts['przerwany']) ~ ' nieudane'), dotvar='--good', target='#s-log') }}
   {{ kpi('Zaplanowane odczyty', (t.coverage.done ~ ' / ' ~ t.coverage.expected) if t.coverage.expected else '–',
-         foot=(('%.0f'|format(t.coverage.pct) ~ '% wykonanych') if t.coverage.pct is not none else 'brak danych')) }}
-  {{ kpi('Czas odczytu stanów', t.dur_med|dur, foot='mediana · min ' ~ t.dur_min|dur ~ ' · max ' ~ t.dur_max|dur) }}
-  {{ kpi('Opóźnienie startu', t.delay_avg|delay, foot='średnio · max ' ~ t.delay_max|delay) }}
-  {{ kpi('Zapytania / odczyt', t.req_avg|num, foot=(t.rpm_avg|num ~ ' / min · nieudanych ' ~ t.err_total|num) if t.rpm_avg else 'nieudanych ' ~ t.err_total|num) }}
-  {{ kpi('Produktów / odczyt', t.found_avg|num, foot=('sprawdzanie dostaw: ' ~ t.inc_med|dur) if t.inc_med else '') }}
+         foot=(('%.0f'|format(t.coverage.pct) ~ '% wykonanych') if t.coverage.pct is not none else 'brak danych'), target='#s-missing') }}
+  {{ kpi('Czas odczytu stanów', t.dur_med|dur, foot='mediana · min ' ~ t.dur_min|dur ~ ' · max ' ~ t.dur_max|dur, target='#s-slots') }}
+  {{ kpi('Opóźnienie startu', t.delay_avg|delay, foot='średnio · max ' ~ t.delay_max|delay, target='#s-slots') }}
+  {{ kpi('Zapytania / odczyt', t.req_avg|num, foot=(t.rpm_avg|num ~ ' / min · nieudanych ' ~ t.err_total|num) if t.rpm_avg else 'nieudanych ' ~ t.err_total|num, target='#s-log') }}
+  {{ kpi('Produktów / odczyt', t.found_avg|num, foot=('sprawdzanie dostaw: ' ~ t.inc_med|dur) if t.inc_med else '', target='#s-complete') }}
 </div>
 
-<section class="card">
+<section id="s-chart" class="card">
   <div class="card-head"><h2>Czas trwania ostatnich odczytów (min)</h2>
     <span class="hint"><span class="dot" style="background:var(--good)"></span> ok
       <span class="dot" style="background:var(--warn)"></span> częściowy
@@ -44,7 +44,7 @@
   </div>
 </section>
 
-<section class="card">
+<section id="s-slots" class="card">
   <div class="card-head"><h2>{{ icon('clock') }} Według godziny harmonogramu</h2></div>
   <div class="card-body flush tbl-wrap">
   <table>
@@ -66,7 +66,7 @@
   </div>
 </section>
 
-<section class="card">
+<section id="s-missing" class="card">
   <div class="card-head"><h2>{{ icon('alert') }} Brakujące odczyty</h2>
     {% if t.coverage.from %}<span class="hint">od {{ t.coverage.from.strftime('%d.%m.%Y') }}, godziny {{ run_hours_txt }}</span>{% endif %}</div>
   <div class="card-body flush tbl-wrap">
@@ -87,7 +87,7 @@
   </div>
 </section>
 
-<section class="card">
+<section id="s-log" class="card">
   <div class="card-head"><h2>{{ icon('list') }} Log pobrań</h2>
     <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-runs" style="width:180px;margin:0"></div></div>
   <div class="card-body flush tbl-wrap tall">
@@ -121,7 +121,7 @@
 {% endif %}
 
 {% if t.complete %}
-<section class="card">
+<section id="s-complete" class="card">
   <div class="card-head"><h2>{{ icon('check') }} Kompletność odczytów</h2><span class="hint">odczytane produkty wobec licznika „produktów w katalogu” na stronie sklepu</span></div>
   <div class="card-body flush tbl-wrap">
   <table>

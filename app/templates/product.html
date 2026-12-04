@@ -13,19 +13,19 @@
 </div>
 
 <div class="kpis">
-  {{ kpi('Stan', p.cur_stock|num, foot='cena ' ~ (p.cur_price|money if p.cur_price is not none else '–')) }}
-  {{ kpi('Sprzedane (cała historia)', sold|num, dotvar='--series-1') }}
-  {{ kpi('Przybyło w dostawach', deliv|num, dotvar='--series-2') }}
-  {{ kpi('Starczy na', supply.days_left|days if supply else '–', foot=('średnio ' ~ ('%.1f'|format(supply.avg)|replace('.', ',')) ~ ' / dzień') if supply else 'brak sprzedaży w 30 dni') }}
+  {{ kpi('Stan', p.cur_stock|num, foot='cena ' ~ (p.cur_price|money if p.cur_price is not none else '–'), target='#s-history') }}
+  {{ kpi('Sprzedane (cała historia)', sold|num, dotvar='--series-1', target='#s-history', rows='.kind-sale') }}
+  {{ kpi('Przybyło w dostawach', deliv|num, dotvar='--series-2', target='#s-history', rows='.kind-delivery') }}
+  {{ kpi('Starczy na', supply.days_left|days if supply else '–', foot=('średnio ' ~ ('%.1f'|format(supply.avg)|replace('.', ',')) ~ ' / dzień') if supply else 'brak sprzedaży w 30 dni', target='#s-chart') }}
 </div>
 
-<section class="card">
+<section id="s-chart" class="card">
   <div class="card-head"><h2>Stan w czasie</h2><span class="hint">śledzony od {{ p.first_seen|day }}</span></div>
   <div class="card-body">{{ chart }}</div>
 </section>
 
 {% if inc.info and (inc.info.deliveries or inc.info.orderable) or inc.announcements %}
-<section class="card">
+<section id="s-inc" class="card">
   <div class="card-head"><h2>{{ icon('calendar') }} Dostawy według sklepu</h2><span class="hint">sprawdzono {{ inc.checked or '–' }}</span></div>
   <div class="card-body flush tbl-wrap">
     <table>
@@ -56,7 +56,7 @@
 </section>
 {% endif %}
 
-<section class="card">
+<section id="s-history" class="card">
   <div class="card-head"><h2>Historia zmian</h2></div>
   <div class="card-body flush tbl-wrap tall">
     {% if not changes %}{{ empty('Bez zmian od początku śledzenia', '', 'clock') }}{% else %}
@@ -64,7 +64,7 @@
       <thead><tr><th>Odczyt</th><th>Rodzaj</th><th class="r">Zmiana</th><th class="r">Stan</th><th class="r hide-m">Cena</th></tr></thead>
       <tbody>
       {% for c in changes %}
-        <tr>
+        <tr class="kind-{{ c.kind }}">
           <td class="nowrap">{{ c.day|day }}</td>
           <td>{% if c.kind == 'sale' %}<span class="pill info">sprzedaż</span>{% elif c.kind == 'delivery' %}<span class="pill warn">dostawa</span>
               {% elif c.kind == 'price' %}<span class="pill">cena</span>{% else %}<span class="pill" title="Stan wrócił do poprzedniej wartości – nie liczone">korekta</span>{% endif %}</td>

@@ -9,14 +9,14 @@
 </div>
 {% if not s.enough %}{{ not_enough(s.range) }}{% else %}
 <div class="kpis">
-  {{ kpi('Wartość sprzedaży (netto)', s.t.value|money(0), dotvar='--series-1') }}
-  {{ kpi('Sprzedane sztuki', s.t.sold|num) }}
-  {{ kpi('Produkty ze sprzedażą', s.t.sold_products|num) }}
-  {{ kpi('Duże zamówienia', s.big|length|string) }}
+  {{ kpi('Wartość sprzedaży (netto)', s.t.value|money(0), dotvar='--series-1', target='#s-products') }}
+  {{ kpi('Sprzedane sztuki', s.t.sold|num, target='#s-products') }}
+  {{ kpi('Produkty ze sprzedażą', s.t.sold_products|num, target='#s-products') }}
+  {{ kpi('Duże zamówienia', s.big|length|string, target='#duze') }}
 </div>
 
 <div class="grid g-2-1">
-  <section class="card">
+  <section id="s-chart" class="card">
     <div class="card-head"><h2>Wartość sprzedaży dzień po dniu</h2></div>
     <div class="card-body">
       {{ charts.line_chart(s.daily|map(attribute='day')|list,
@@ -32,7 +32,7 @@
   </section>
 </div>
 
-<section class="card mt">
+<section id="s-products" class="card mt">
   <div class="card-head">
     <h2>Produkty</h2>
     <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-top" style="width:180px;margin:0">{{ csv(shop, 'sales', period) }}</div>

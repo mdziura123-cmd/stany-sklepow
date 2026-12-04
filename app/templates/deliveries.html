@@ -15,11 +15,11 @@
 {% if not d.enough %}{{ not_enough(d.range) }}{% else %}
 {% set cal = d.calendar %}
 <div class="kpis">
-  {{ kpi('Przybyło sztuk', d.t.delivered|num, dotvar='--series-2') }}
-  {{ kpi('Produktów w dostawach', d.t.deliv_products|num) }}
-  {{ kpi('Wartość dostaw (netto)', d.t.deliv_value|money(0)) }}
-  {{ kpi('Zwiększone dostawy', d.bigger.n_arrived|num, foot=('zapowiedzianych większych: ' ~ d.bigger.n_announced|num), dotvar='--good') }}
-  {{ kpi('Ostatnia dostawa', cal.last|day if cal and cal.last else '–', foot=('co ok. ' ~ ('%.1f'|format(cal.avg_gap)|replace('.', ',')) ~ ' dni') if cal and cal.avg_gap else '') }}
+  {{ kpi('Przybyło sztuk', d.t.delivered|num, dotvar='--series-2', target='#s-arrived') }}
+  {{ kpi('Produktów w dostawach', d.t.deliv_products|num, target='#s-arrived') }}
+  {{ kpi('Wartość dostaw (netto)', d.t.deliv_value|money(0), target='#s-arrived') }}
+  {{ kpi('Zwiększone dostawy', d.bigger.n_arrived|num, foot=('zapowiedzianych większych: ' ~ d.bigger.n_announced|num), dotvar='--good', target='#s-bigger') }}
+  {{ kpi('Ostatnia dostawa', cal.last|day if cal and cal.last else '–', foot=('co ok. ' ~ ('%.1f'|format(cal.avg_gap)|replace('.', ',')) ~ ' dni') if cal and cal.avg_gap else '', target='#s-cal') }}
 </div>
 
 {% if cal and cal.next %}
@@ -28,7 +28,7 @@
 {% endif %}
 
 <div class="grid g2">
-  <section class="card">
+  <section id="s-cal" class="card">
     <div class="card-head"><h2>Kalendarz dostaw – 10 tygodni</h2></div>
     <div class="card-body">
       {% if cal %}
@@ -71,7 +71,7 @@
 {% endif %}
 
 {% set b = d.bigger %}
-<section class="card mt">
+<section id="s-bigger" class="card mt">
   <div class="card-head">
     <h2>{{ icon('trend') }} Zwiększone dostawy</h2>
     <div class="actions"><span class="hint hide-m">większe o co najmniej {{ b.min_pct|num }}% od typowej dostawy produktu</span>
@@ -118,7 +118,7 @@
   <div class="card-body" style="padding-top:0"><p class="hint" style="margin:0">Wzrost stanu między odczytami to dostawa pomniejszona o sprzedaż w tym czasie, więc rzeczywista dostawa mogła być trochę większa. „Rekord” – największa dostawa tego produktu w historii odczytów.</p></div>
 </section>
 
-<section class="card mt">
+<section id="s-arrived" class="card mt">
   <div class="card-head">
     <h2>Co przyszło</h2>
     <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-del" style="width:180px;margin:0">{{ csv(shop, 'deliveries', period) }}</div>

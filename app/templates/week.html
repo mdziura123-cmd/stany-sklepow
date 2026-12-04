@@ -20,10 +20,10 @@
 </div>
 
 <div class="kpis">
-  {{ kpi('Zapowiedziane dostawy', wk.n_announced|num, foot=('spóźnione: ' ~ wk.n_late|num) if wk.offset == 0 else 'ze stron produktów', dotvar='--good') }}
-  {{ kpi('Prognozowane', wk.n_forecast|num, foot='z regularności wcześniejszych dostaw') }}
-  {{ kpi('Sztuk łącznie', wk.qty|num, foot=('wartość ok. ' ~ wk.value|money(0))) }}
-  {{ kpi('Zabraknie przed dostawą', wk.n_short|num, foot='brak towaru albo skończy się wcześniej', dotvar='--bad' if wk.n_short else '--good') }}
+  {{ kpi('Zapowiedziane dostawy', wk.n_announced|num, foot=('spóźnione: ' ~ wk.n_late|num) if wk.offset == 0 else 'ze stron produktów', dotvar='--good', target='#s-week', rows='.src-announced, .src-late') }}
+  {{ kpi('Prognozowane', wk.n_forecast|num, foot='z regularności wcześniejszych dostaw', target='#s-week', rows='.src-forecast, .src-forecast_late') }}
+  {{ kpi('Sztuk łącznie', wk.qty|num, foot=('wartość ok. ' ~ wk.value|money(0)), target='#s-week') }}
+  {{ kpi('Zabraknie przed dostawą', wk.n_short|num, foot='brak towaru albo skończy się wcześniej', dotvar='--bad' if wk.n_short else '--good', target='#s-week', rows='.cover-short, .cover-empty') }}
 </div>
 
 {% if wk.usual_days or wk.shop_next or wk.punct.n %}
@@ -34,7 +34,7 @@
 </div></div>
 {% endif %}
 
-<section class="card">
+<section id="s-days" class="card">
   <div class="card-head"><h2>{{ icon('calendar') }} Dzień po dniu</h2></div>
   <div class="card-body">
     <div class="week-days">
@@ -103,7 +103,7 @@
   </div>
 </section>
 
-<section class="card">
+<section id="s-week" class="card">
   <div class="card-head"><h2>{{ icon('truck') }} Zbliżające się dostawy</h2>
     <div class="actions"><input type="search" class="tbl-search" placeholder="Szukaj nazwy lub kodu…" data-filter="#t-week"></div></div>
   <div class="card-body flush tbl-wrap tall">
@@ -115,7 +115,7 @@
       <th class="r hide-m">Stan teraz</th><th class="r hide-m">Starczy na</th><th class="r hide-m">Wartość</th></tr></thead>
     <tbody>
     {% for r in wk.rows %}
-      <tr class="{{ 'muted' if r.date < wk.by_day[0].date }}">
+      <tr class="src-{{ r.source }} cover-{{ r.cover }} {{ 'muted' if r.date < wk.by_day[0].date }}">
         <td style="width:28px">{{ watch_btn(shop, r.product_id, r.watched) }}</td>
         <td class="nowrap"><b>{{ ['pon', 'wt', 'śr', 'czw', 'pt', 'sob', 'nd'][r.weekday] }}</b> {{ r.date.strftime('%d.%m') }}</td>
         <td>{{ product_cell(shop, r, r.product_id) }}{% if r.brand %}<div class="meta"><span class="bdot c{{ (wk.brands|selectattr('name', 'equalto', r.brand)|first).color }}"></span>{{ r.brand }}</div>{% endif %}</td>
