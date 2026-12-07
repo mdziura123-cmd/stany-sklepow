@@ -3,6 +3,15 @@
 {% block title %}{{ shop.name }} · Bez ceny{% endblock %}
 {% block content %}
 {% include "_shophead.html" %}
+<div class="toolbar">
+  <span class="range">
+    {% if last_check %}Ceny na stronach produktów sprawdzono {{ last_check.ts }} · {{ last_check.checked|num }} stron, z ceną: {{ last_check.priced|num }}, nadal bez ceny: {{ last_check.confirmed_zero|num }}
+    {% else %}Ceny na stronach produktów jeszcze nie sprawdzano – pierwsze sprawdzenie po najbliższym odczycie o 8:00{% endif %}
+  </span>
+  <form method="post" action="/shop/{{ shop.id }}/noprice/run" class="inline">
+    <button class="btn ghost small" {{ 'disabled' if runner_status.running }}>{{ icon('refresh') }}Sprawdź teraz</button>
+  </form>
+</div>
 
 <div class="kpis">
   {{ kpi('Na stanie bez ceny', z.n|num, foot=('cena 0: ' ~ z.n_zero|num ~ ' · brak ceny: ' ~ z.n_missing|num), dotvar='--warn', target='#s-noprice') }}
@@ -21,7 +30,7 @@
   {% else %}
   <table id="t-noprice">
     <thead><tr><th></th><th>Produkt</th><th class="hide-m">Kod</th><th class="r">Stan</th><th class="r">Cena na stronie</th>
-      <th class="r">Ostatnia cena</th><th class="r hide-m">Wartość wg ostatniej</th><th class="hide-m">Bez ceny od</th><th class="hide-m"></th></tr></thead>
+      <th class="r">Ostatnia cena</th><th class="r hide-m">Wartość wg ostatniej</th><th class="hide-m">Bez ceny od</th><th class="hide-m">Strona produktu</th><th class="hide-m"></th></tr></thead>
     <tbody>
     {% for r in z.rows %}
       <tr>
@@ -34,6 +43,7 @@
         <td class="r">{{ r.last_price|money if r.last_price else '–' }}</td>
         <td class="r hide-m">{{ r.est_value|money if r.est_value else '–' }}</td>
         <td class="hide-m nowrap mono">{{ r.since[:16]|replace('-', '.') if r.since else '–' }}</td>
+        <td class="hide-m nowrap">{% if r.page_price_ts %}<span class="pill warn">też bez ceny</span><div class="meta">{{ r.page_price_ts[5:16]|replace('-', '.') }}</div>{% else %}<span class="muted small">jeszcze nie sprawdzono</span>{% endif %}</td>
         <td class="hide-m"><a href="{{ r.url }}" target="_blank" rel="noopener" title="Otwórz w sklepie">{{ icon('external') }}</a></td>
       </tr>
     {% endfor %}
@@ -41,6 +51,6 @@
   </table>
   {% endif %}
   </div>
-  <div class="card-body"><p class="hint" style="margin:0">„Cena 0” – sklep pokazuje 0,00 zł; „brak ceny” – na stronie nie było ceny od pierwszego odczytu. Ostatnia cena pochodzi z historii odczytów. Takie produkty to zwykle błąd w sklepie albo towar wycofywany. Przy cenie 0 ich spadki stanów liczą się w statystykach sprzedaży jako 0 zł.</p></div>
+  <div class="card-body"><p class="hint" style="margin:0">Codziennie po odczycie o 8:00 aplikacja otwiera strony tych produktów i sprawdza cenę: jeśli tam jest, produkt znika z listy, a zero z listy produktów nie nadpisuje już tej ceny. „Też bez ceny” – strona produktu potwierdza brak ceny. „Cena 0” – sklep pokazuje 0,00 zł; „brak ceny” – na stronie nie było ceny od pierwszego odczytu. Ostatnia cena pochodzi z historii odczytów. Takie produkty to zwykle błąd w sklepie albo towar wycofywany. Przy cenie 0 ich spadki stanów liczą się w statystykach sprzedaży jako 0 zł.</p></div>
 </section>
 {% endblock %}

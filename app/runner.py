@@ -5,7 +5,7 @@ import time
 import traceback
 from datetime import datetime, timedelta
 
-from . import backup, config, db, incoming, notify, presets, scraper
+from . import backup, config, db, incoming, noprice, notify, presets, scraper
 from .scraper import Crawler, StopRequested
 
 log = logging.getLogger("runner")
@@ -87,6 +87,8 @@ def run_shop(shop_id: int, slot: str | None = None, reading_ts: str | None = Non
             backup.daily_backup()
             if db.get_setting(f"incoming_day_{shop_id}") != day:
                 _check_incoming(shop_id, cfg, day, run_id=run_id)
+            if db.get_setting(f"noprice_day_{shop_id}") != day:
+                _check_noprice(shop_id, cfg, day)
             try:
                 hours = db.shop_run_hours(shop)
                 # podsumowanie poprzedniego dnia wysyłamy po pierwszym zaplanowanym odczycie dnia
@@ -126,6 +128,42 @@ def _check_incoming(shop_id: int, cfg: dict, day: str, limit: int | None = None,
         raise
     except Exception:  # noqa: BLE001
         log.exception("Błąd sprawdzania dostaw")
+
+
+def _check_noprice(shop_id: int, cfg: dict, day: str | None = None, limit: int | None = None):
+    """Ceny ze stron produktów dla zakładki „Bez ceny” – raz dziennie, po pierwszym udanym odczycie (8:00)."""
+    status.update(source="ceny", page=0)
+    try:
+        res = noprice.check_shop(db.get_shop(shop_id), cfg, _stop, limit,
+                                 progress=lambda done, total: status.update(page=done, found=total))
+        if day:
+            db.set_setting(f"noprice_day_{shop_id}", day)
+        db.set_setting(f"noprice_last_{shop_id}", {"ts": f"{config.now():%Y-%m-%d %H:%M}", **res})
+        log.info("Bez ceny – sprawdzono %s stron, z ceną: %s", res["checked"], res["priced"])
+    except StopRequested:
+        raise
+    except Exception:  # noqa: BLE001
+        log.exception("Błąd sprawdzania cen")
+
+
+def run_noprice(shop_id: int):
+    """Ręczne „Sprawdź ceny teraz” w zakładce „Bez ceny”."""
+    if not _lock.acquire(blocking=False):
+        return
+    try:
+        _stop.clear()
+        shop = db.get_shop(shop_id)
+        if not shop:
+            return
+        status.clear()
+        status.update(running=True, shop_id=shop_id, shop=shop["name"], started=time.time(), source="ceny", page=0, found=0)
+        _check_noprice(shop_id, presets.merged(shop["config"]))
+    except StopRequested:
+        pass
+    finally:
+        status.clear()
+        status["running"] = False
+        _lock.release()
 
 
 def run_incoming(shop_id: int, limit: int | None = None):

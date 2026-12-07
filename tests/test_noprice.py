@@ -40,6 +40,43 @@ def test_zero_price_tab():
     assert '<span class="badge">2</span>' in web.shop_view(R, {}, str(sid))
 
 
+class FakeFetcher:
+    """Strony produktów: Z0 ma na stronie cenę 21,04 zł, Z3 nadal bez ceny."""
+    def __init__(self, cfg, stop=None):
+        self.requests = 0
+
+    def get(self, url):
+        self.requests += 1
+        if url.endswith("/z/0"):
+            return "<h1>Z0</h1><p>Od PLN 21.04</p><p>Na stanie: 5 szt.</p>"
+        return "<h1>Z3</h1><p>Na stanie: 4 szt.</p>"
+
+
+def test_daily_page_price_check(monkeypatch):
+    from app import noprice, scraper
+    db.init()
+    cfg = presets.config_for("https://ringsen.com/pl/store")
+    sid = db.create_shop("Strony", cfg)
+    mk = lambda i, s, p: Item(key=f"/z/{i}", name=f"Z{i}", url=f"https://ringsen.com/z/{i}", stock=s, price=p,
+                              category="K", code=f"C{i}")
+    db.save_snapshot(sid, "2026-12-01", [mk(0, 5, 0.0), mk(3, 4, None)], "2026-12-01 08:00")
+    assert stats.zero_price_count(sid) == 2
+    monkeypatch.setattr(scraper, "Fetcher", FakeFetcher)
+    res = noprice.check_shop(db.get_shop(sid), presets.merged(cfg))
+    assert (res["checked"], res["priced"], res["confirmed_zero"]) == (2, 1, 1)
+    z = stats.zero_price_rows(db.get_shop(sid))
+    assert [r["name"] for r in z["rows"]] == ["Z3"] and z["rows"][0]["page_price_ts"]
+    # kolejny odczyt listy znów pokazuje 0 – potwierdzona cena zostaje, bez fałszywej zmiany ceny
+    db.save_snapshot(sid, "2026-12-01", [mk(0, 5, 0.0), mk(3, 4, None)], "2026-12-01 17:00")
+    assert stats.zero_price_count(sid) == 1
+    cur = db.conn().execute("SELECT cur_price FROM products WHERE shop_id=? AND key='/z/0'", (sid,)).fetchone()[0]
+    assert cur == 21.04
+    assert db.conn().execute("SELECT COUNT(*) FROM changes WHERE shop_id=? AND price=0", (sid,)).fetchone()[0] == 0
+    # zmiana ceny na liście na inną dodatnią nadal jest zapisywana
+    db.save_snapshot(sid, "2026-12-02", [mk(0, 5, 25.0), mk(3, 4, None)], "2026-12-02 08:00")
+    assert db.conn().execute("SELECT cur_price FROM products WHERE shop_id=? AND key='/z/0'", (sid,)).fetchone()[0] == 25.0
+
+
 if __name__ == "__main__":
     test_zero_price_tab()
     print("OK")

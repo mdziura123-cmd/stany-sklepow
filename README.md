@@ -204,6 +204,14 @@ a wszystkie próby z czasem, statusem i logiem widać w zakładce **Diagnostyka*
 Każde pobranie to pełny przegląd sklepu. Przy 7 godzinach dziennie to 7 razy więcej zapytań niż
 przy jednej – dla dużych sklepów (jak Ringsen, ok. 400 zapytań na pobranie) wybierz rozsądną liczbę godzin.
 
+## Zakładka „Bez ceny”
+
+Produkty z dodatnim stanem i ceną 0 albo bez ceny. Na liście produktów sklepu cena bywa 0,00 (np. przy
+produktach z wariantami), choć na stronie produktu jest prawdziwa cena. Dlatego codziennie po pierwszym
+udanym odczycie (8:00) aplikacja otwiera strony tych produktów (do 300 dziennie, ustawienie `noprice_pages`)
+i zapisuje cenę ze strony produktu. Produkt z potwierdzoną ceną znika z zakładki, a zero z listy produktów
+nie nadpisuje już tej ceny. Przycisk „Sprawdź teraz” uruchamia sprawdzenie od razu.
+
 ## Dane historyczne
 
 Aplikacja niczego nie kasuje sama:

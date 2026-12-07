@@ -142,7 +142,8 @@ EXTRA_COLUMNS = {
                  "cur_ts": "TEXT", "first_ts": "TEXT",
                  "inc_checked": "TEXT", "inc_next_date": "TEXT", "inc_next_qty": "REAL", "inc_order_qty": "REAL",
                  "inc_order_days": "TEXT", "inc_json": "TEXT", "cur_avail": "INTEGER", "gone_ts": "TEXT",
-                 "cur_status": "TEXT", "brand": "TEXT", "origin": "TEXT", "cn_code": "TEXT"},
+                 "cur_status": "TEXT", "brand": "TEXT", "origin": "TEXT", "cn_code": "TEXT",
+                 "page_price": "REAL", "page_price_ts": "TEXT"},
     "changes": {"ts": "TEXT", "prev_ts": "TEXT", "prev_avail": "INTEGER", "avail": "INTEGER"},
     "snapshots": {"avail": "INTEGER"},
     "runs": {"ts": "TEXT", "errors": "INTEGER", "mode": "TEXT",
@@ -203,7 +204,7 @@ def init():
             if name not in cols:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
                 if table == "products" and name not in ("cur_ts", "first_ts", "cur_avail", "gone_ts", "cur_status",
-                                                         "brand", "origin", "cn_code") \
+                                                         "brand", "origin", "cn_code", "page_price", "page_price_ts") \
                         and not name.startswith("inc_"):
                     added = True
     c.execute("CREATE INDEX IF NOT EXISTS changes_shop_ts ON changes(shop_id, ts)")
@@ -523,13 +524,16 @@ def save_snapshot(shop_id: int, day: str, items, ts: str | None = None) -> dict:
         status_ready = bool(get_setting(f"status_ready_{shop_id}"))
         any_status = any(getattr(it, "on_request", False) for it in items)
         known = {r["key"]: r for r in c.execute(
-            "SELECT id, key, cur_stock, cur_price, cur_day, cur_ts, cur_avail, gone_ts, cur_status "
+            "SELECT id, key, cur_stock, cur_price, cur_day, cur_ts, cur_avail, gone_ts, cur_status, page_price "
             "FROM products WHERE shop_id=?",
             (shop_id,))}
         for it in items:
             av = _avail(it.stock, getattr(it, "available", None))
             status = "on_request" if getattr(it, "on_request", False) else None
             old = known.get(it.key)
+            if it.price is not None and it.price <= 0 and old is not None and (old["page_price"] or 0) > 0:
+                # lista pokazuje 0, a strona produktu ma potwierdzoną cenę – zero z listy pomijamy
+                it.price = None
             if status_ready and old is not None and old["cur_day"] is not None \
                     and (old["cur_status"] or None) != status:
                 # „na zapytanie” ↔ trzymany na magazynie – osobne zdarzenie, niezależne od stanu

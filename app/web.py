@@ -295,6 +295,14 @@ def shop_incoming_run(req, q, sid):
     raise Redirect(f"/shop/{shop['id']}/incoming")
 
 
+@route("POST", r"/shop/(\d+)/noprice/run")
+def shop_noprice_run(req, q, sid):
+    shop = shop_or_404(sid)
+    if not runner.is_running():
+        threading.Thread(target=runner.run_noprice, args=(shop["id"],), daemon=True).start()
+    raise Redirect(f"/shop/{shop['id']}/noprice")
+
+
 @route("GET", r"/shop/(\d+)/offer")
 def shop_offer(req, q, sid):
     shop = shop_or_404(sid)
@@ -316,7 +324,9 @@ def shop_week(req, q, sid):
 @route("GET", r"/shop/(\d+)/noprice")
 def shop_noprice(req, q, sid):
     shop = shop_or_404(sid)
-    return render("noprice.html", req, **shop_ctx(shop, "noprice", z=stats.zero_price_rows(shop)))
+    return render("noprice.html", req, **shop_ctx(shop, "noprice", z=stats.zero_price_rows(shop),
+                                                  last_check=db.get_setting(f"noprice_last_{shop['id']}"),
+                                                  running=runner.is_running()))
 
 
 @route("GET", r"/shop/(\d+)/watch")
