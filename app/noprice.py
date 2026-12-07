@@ -14,12 +14,18 @@ log = logging.getLogger(__name__)
 DEFAULT_PAGES = 300
 
 
+LIST_ZERO = """(p.shop_id=? AND p.gone_ts IS NULL AND p.cur_ts IS NOT NULL AND p.list_zero_ts IS NOT NULL
+    AND (p.cur_stock > 0 OR (p.cur_stock IS NULL AND p.cur_avail = 1)))"""
+
+
 def pick(shop_id: int, limit: int) -> list:
+    """Do sprawdzenia: produkty z zakładki „Bez ceny” oraz te, przy których lista znów pokazała 0
+    mimo potwierdzonej ceny (cena mogła naprawdę spaść do zera)."""
     return db.conn().execute(f"""
         SELECT p.id, p.url, p.name FROM products p LEFT JOIN watch w ON w.product_id = p.id
-        WHERE {stats.ZERO_PRICE_WHERE}
+        WHERE ({stats.ZERO_PRICE_WHERE}) OR {LIST_ZERO}
         ORDER BY (w.product_id IS NULL), (p.page_price_ts IS NOT NULL), p.page_price_ts, COALESCE(p.cur_stock, 0) DESC
-        LIMIT ?""", (shop_id, limit)).fetchall()
+        LIMIT ?""", (shop_id, shop_id, limit)).fetchall()
 
 
 def check_shop(shop: dict, cfg: dict, stop=None, limit: int | None = None, progress=None) -> dict:
@@ -45,11 +51,12 @@ def check_shop(shop: dict, cfg: dict, stop=None, limit: int | None = None, progr
         res["checked"] += 1
         with c:
             if price and price > 0:
-                c.execute("UPDATE products SET page_price=?, page_price_ts=?, cur_price=? WHERE id=?",
+                c.execute("UPDATE products SET page_price=?, page_price_ts=?, cur_price=?, list_zero_ts=NULL WHERE id=?",
                           (price, ts, price, r["id"]))
                 res["priced"] += 1
             else:
-                c.execute("UPDATE products SET page_price=?, page_price_ts=? WHERE id=?",
-                          (price if price is not None else 0, ts, r["id"]))
+                # strona produktu też bez ceny → cena naprawdę 0: produkt trafia do zakładki „Bez ceny”
+                c.execute("""UPDATE products SET page_price=0, page_price_ts=?, list_zero_ts=NULL,
+                             cur_price=CASE WHEN cur_price IS NULL THEN NULL ELSE 0 END WHERE id=?""", (ts, r["id"]))
                 res["confirmed_zero"] += 1
     return res

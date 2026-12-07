@@ -143,7 +143,7 @@ EXTRA_COLUMNS = {
                  "inc_checked": "TEXT", "inc_next_date": "TEXT", "inc_next_qty": "REAL", "inc_order_qty": "REAL",
                  "inc_order_days": "TEXT", "inc_json": "TEXT", "cur_avail": "INTEGER", "gone_ts": "TEXT",
                  "cur_status": "TEXT", "brand": "TEXT", "origin": "TEXT", "cn_code": "TEXT",
-                 "page_price": "REAL", "page_price_ts": "TEXT"},
+                 "page_price": "REAL", "page_price_ts": "TEXT", "list_zero_ts": "TEXT"},
     "changes": {"ts": "TEXT", "prev_ts": "TEXT", "prev_avail": "INTEGER", "avail": "INTEGER"},
     "snapshots": {"avail": "INTEGER"},
     "runs": {"ts": "TEXT", "errors": "INTEGER", "mode": "TEXT",
@@ -204,7 +204,8 @@ def init():
             if name not in cols:
                 c.execute(f"ALTER TABLE {table} ADD COLUMN {name} {typ}")
                 if table == "products" and name not in ("cur_ts", "first_ts", "cur_avail", "gone_ts", "cur_status",
-                                                         "brand", "origin", "cn_code", "page_price", "page_price_ts") \
+                                                         "brand", "origin", "cn_code", "page_price", "page_price_ts",
+                                                         "list_zero_ts") \
                         and not name.startswith("inc_"):
                     added = True
     c.execute("CREATE INDEX IF NOT EXISTS changes_shop_ts ON changes(shop_id, ts)")
@@ -532,8 +533,12 @@ def save_snapshot(shop_id: int, day: str, items, ts: str | None = None) -> dict:
             status = "on_request" if getattr(it, "on_request", False) else None
             old = known.get(it.key)
             if it.price is not None and it.price <= 0 and old is not None and (old["page_price"] or 0) > 0:
-                # lista pokazuje 0, a strona produktu ma potwierdzoną cenę – zero z listy pomijamy
+                # lista pokazuje 0, a strona produktu ma potwierdzoną cenę – zero z listy pomijamy,
+                # ale zaznaczamy, żeby poranne sprawdzenie zajrzało na stronę (cena mogła naprawdę spaść do 0)
                 it.price = None
+                c.execute("UPDATE products SET list_zero_ts=? WHERE id=?", (ts, old["id"]))
+            elif it.price is not None and it.price > 0 and old is not None:
+                c.execute("UPDATE products SET list_zero_ts=NULL WHERE id=? AND list_zero_ts IS NOT NULL", (old["id"],))
             if status_ready and old is not None and old["cur_day"] is not None \
                     and (old["cur_status"] or None) != status:
                 # „na zapytanie” ↔ trzymany na magazynie – osobne zdarzenie, niezależne od stanu

@@ -72,6 +72,15 @@ def test_daily_page_price_check(monkeypatch):
     cur = db.conn().execute("SELECT cur_price FROM products WHERE shop_id=? AND key='/z/0'", (sid,)).fetchone()[0]
     assert cur == 21.04
     assert db.conn().execute("SELECT COUNT(*) FROM changes WHERE shop_id=? AND price=0", (sid,)).fetchone()[0] == 0
+    # Z0: lista pokazała 0 → zaznaczony do porannego sprawdzenia; strona nadal ma cenę → zostaje 21,04
+    assert [r["id"] for r in noprice.pick(sid, 10)][0] is not None
+    # sklep naprawdę zmienia cenę na 0 (strona produktu też bez ceny) → produkt wraca do zakładki
+    FakeFetcher.get = lambda self, url: "<h1>Z</h1><p>Na stanie: 5 szt.</p>"
+    noprice.check_shop(db.get_shop(sid), presets.merged(cfg))
+    assert {r["name"] for r in stats.zero_price_rows(db.get_shop(sid))["rows"]} == {"Z0", "Z3"}
+    # potem lista znów pokazuje 0 – tym razem już bez pomijania (potwierdzone zero)
+    db.save_snapshot(sid, "2026-12-01", [mk(0, 5, 0.0), mk(3, 4, None)], "2026-12-01 23:00")
+    assert stats.zero_price_count(sid) == 2
     # zmiana ceny na liście na inną dodatnią nadal jest zapisywana
     db.save_snapshot(sid, "2026-12-02", [mk(0, 5, 25.0), mk(3, 4, None)], "2026-12-02 08:00")
     assert db.conn().execute("SELECT cur_price FROM products WHERE shop_id=? AND key='/z/0'", (sid,)).fetchone()[0] == 25.0
