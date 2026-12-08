@@ -221,6 +221,7 @@ def save(shop_id: int, pid: int, info: dict, ts: str):
                          cn_code=COALESCE(?, cn_code) WHERE id=?""",
                       (attrs.get("brand"), attrs.get("origin"), attrs.get("cn_code"), pid))
         _match_announcements(c, shop_id, pid, dels, ts)
+        db._refresh_next_delivery(c, pid)   # najbliższa dostawa z otwartych zapowiedzi (bez tych już zrealizowanych)
 
 
 def _match_announcements(c, shop_id, pid, dels, ts):
@@ -237,6 +238,13 @@ def _match_announcements(c, shop_id, pid, dels, ts):
                 best = r
                 break
         if best is None:
+            # strona wciąż pokazuje zapowiedź, którą zamknęła już dostawa wykryta w odczycie – nie otwieramy jej znowu
+            done = c.execute("""SELECT 1 FROM announcements WHERE product_id=? AND status='gone' AND settled_by='reading'
+                                AND gone_ts >= ? AND (date=? OR (qty IS NOT NULL AND ABS(qty - ?) < 1e-6))""",
+                             (pid, (date.fromisoformat(ts[:10]) - timedelta(days=14)).isoformat(), d["date"],
+                              d["qty"] if d["qty"] is not None else -1)).fetchone()
+            if done:
+                continue
             c.execute("""INSERT INTO announcements(shop_id, product_id, first_ts, last_ts, first_date, date, qty,
                          status, shifts) VALUES (?,?,?,?,?,?,?,'open',0)""",
                       (shop_id, pid, ts, ts, d["date"], d["date"], d["qty"]))

@@ -146,6 +146,7 @@ EXTRA_COLUMNS = {
                  "page_price": "REAL", "page_price_ts": "TEXT", "list_zero_ts": "TEXT"},
     "changes": {"ts": "TEXT", "prev_ts": "TEXT", "prev_avail": "INTEGER", "avail": "INTEGER"},
     "snapshots": {"avail": "INTEGER"},
+    "announcements": {"settled_by": "TEXT"},
     "runs": {"ts": "TEXT", "errors": "INTEGER", "mode": "TEXT",
              "inc_started": "TEXT", "inc_finished": "TEXT", "inc_requests": "INTEGER",
              "inc_checked": "INTEGER", "inc_errors": "INTEGER"},
@@ -219,6 +220,11 @@ def init():
     c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
     c.commit()
     _migrate_run_hours()
+    if not get_setting("announcements_settled_v1"):
+        n = settle_past_announcements()
+        set_setting("announcements_settled_v1", True)
+        if n:
+            log.info("Zamknięto %d zapowiedzi, po których dostawa już przyszła", n)
 
 
 def migrate_v4():
@@ -495,6 +501,10 @@ def _rollback_reading(c, shop_id: int, ts: str):
                              (r["product_id"], ts)).fetchone()[0]
             c.execute("UPDATE products SET gone_ts=? WHERE id=?", (back, r["product_id"]))
     c.execute("DELETE FROM offer_events WHERE shop_id=? AND ts=?", (shop_id, ts))
+    for r in c.execute("""SELECT id, product_id FROM announcements
+                          WHERE shop_id=? AND gone_ts=? AND settled_by='reading'""", (shop_id, ts)).fetchall():
+        c.execute("UPDATE announcements SET status='open', gone_ts=NULL, settled_by=NULL WHERE id=?", (r["id"],))
+        _refresh_next_delivery(c, r["product_id"])
     c.execute("DELETE FROM readings WHERE shop_id=? AND ts=?", (shop_id, ts))
 
 
@@ -613,9 +623,55 @@ def save_snapshot(shop_id: int, day: str, items, ts: str | None = None) -> dict:
         c.execute("INSERT OR REPLACE INTO shop_days(shop_id, day, products, stock_value) VALUES (?,?,?,?)",
                   (shop_id, day, len(items), value))
         summary["corrections"] = _mark_reversals(c, ts=ts)
+        summary["arrived"] = _settle_announcements(c, shop_id, ts)
     if any_status and not status_ready:
         set_setting(f"status_ready_{shop_id}", ts)
     return summary
+
+
+ANNOUNCE_MIN_SHARE = 0.3  # dostawa zamyka zapowiedź, gdy przyszło co najmniej 30% zapowiedzianej ilości
+
+
+def _refresh_next_delivery(c, pid: int):
+    """Najbliższa otwarta zapowiedź → products.inc_next_date / inc_next_qty."""
+    r = c.execute("SELECT date, qty FROM announcements WHERE product_id=? AND status='open' ORDER BY date LIMIT 1",
+                  (pid,)).fetchone()
+    c.execute("UPDATE products SET inc_next_date=?, inc_next_qty=? WHERE id=?",
+              (r["date"] if r else None, r["qty"] if r else None, pid))
+
+
+def _settle_announcements(c, shop_id: int, ts: str) -> int:
+    """Dostawa wykryta w odczycie stanów zamyka zapowiedź tego produktu od razu – nie trzeba czekać,
+    aż poranne sprawdzenie strony produktu zobaczy, że zapowiedź zniknęła."""
+    n = 0
+    for ch in c.execute("SELECT product_id, delta FROM changes WHERE shop_id=? AND ts=? AND kind='delivery'",
+                        (shop_id, ts)).fetchall():
+        a = c.execute("""SELECT id, qty FROM announcements WHERE product_id=? AND status='open' AND first_ts<?
+                         ORDER BY date LIMIT 1""", (ch["product_id"], ts)).fetchone()
+        if not a or (a["qty"] and ch["delta"] < ANNOUNCE_MIN_SHARE * a["qty"]):
+            continue
+        c.execute("UPDATE announcements SET status='gone', gone_ts=?, settled_by='reading' WHERE id=?", (ts, a["id"]))
+        _refresh_next_delivery(c, ch["product_id"])
+        n += 1
+    return n
+
+
+def settle_past_announcements() -> int:
+    """Jednorazowo po aktualizacji: zamyka otwarte zapowiedzi, po których dostawa już przyszła
+    (wykryta w odczytach po pierwszym zobaczeniu zapowiedzi)."""
+    c = conn()
+    n = 0
+    with c:
+        for a in c.execute("SELECT id, product_id, first_ts, qty FROM announcements WHERE status='open'").fetchall():
+            ch = c.execute("""SELECT ts, delta FROM changes WHERE product_id=? AND kind='delivery' AND ts>?
+                              AND (? IS NULL OR delta >= ?) ORDER BY ts LIMIT 1""",
+                           (a["product_id"], a["first_ts"], a["qty"], ANNOUNCE_MIN_SHARE * (a["qty"] or 0))).fetchone()
+            if ch:
+                c.execute("UPDATE announcements SET status='gone', gone_ts=?, settled_by='reading' WHERE id=?",
+                          (ch["ts"], a["id"]))
+                _refresh_next_delivery(c, a["product_id"])
+                n += 1
+    return n
 
 
 REMOVED_MAX_SHARE = 0.3  # gdy „znika” więcej niż 30% oferty naraz, to raczej zmiana strony niż wycofanie produktów
