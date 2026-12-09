@@ -59,4 +59,5 @@ def check_shop(shop: dict, cfg: dict, stop=None, limit: int | None = None, progr
                 c.execute("""UPDATE products SET page_price=0, page_price_ts=?, list_zero_ts=NULL,
                              cur_price=CASE WHEN cur_price IS NULL THEN NULL ELSE 0 END WHERE id=?""", (ts, r["id"]))
                 res["confirmed_zero"] += 1
+    db.bump_rev()
     return res

@@ -84,10 +84,8 @@ _CH_CACHE_MAX = 48
 
 
 def _data_version(shop_id: int):
-    """Zmienia się przy każdym nowym odczycie albo zmianie – wtedy pamięć podręczna jest nieaktualna."""
-    c = db.conn()
-    return (c.execute("SELECT MAX(id) FROM changes").fetchone()[0],
-            c.execute("SELECT MAX(ts) FROM readings WHERE shop_id=?", (shop_id,)).fetchone()[0])
+    """Numer wersji danych – rośnie przy każdym odczycie i każdej zmianie, wtedy pamięć podręczna jest nieaktualna."""
+    return db.data_rev()
 
 
 def changes(shop_id: int, d_from: str, d_to: str, kinds=("sale", "delivery")):
@@ -561,9 +559,14 @@ def offer_changes(shop: dict, period: str = "30") -> dict:
     out["prices"] = [dict(r) | {"pct": _change(r["price"], r["prev_price"])} for r in prices]
     cats = defaultdict(list)
     for r in out["prices"]:
-        cats[r["category"] or "(bez kategorii)"].append(r["pct"])
-    out["price_cats"] = sorted([{"name": k, "count": len(v), "avg": sum(v) / len(v),
-                                 "up": sum(1 for x in v if x > 0), "down": sum(1 for x in v if x < 0)}
+        # zmiana z 0 zł (np. produkt dostał cenę) nie ma procentu – liczy się do „w górę”, bez średniej
+        cats[r["category"] or "(bez kategorii)"].append(r["pct"] if r["pct"] is not None
+                                                          else (float("inf") if r["price"] > r["prev_price"] else None))
+    out["price_cats"] = sorted([{"name": k, "count": len(v),
+                                 "avg": (sum(x for x in v if x is not None and abs(x) != float("inf"))
+                                         / max(1, sum(1 for x in v if x is not None and abs(x) != float("inf")))),
+                                 "up": sum(1 for x in v if x is not None and x > 0),
+                                 "down": sum(1 for x in v if x is not None and x < 0)}
                                 for k, v in cats.items()], key=lambda x: -x["count"])
     out["new"] = c.execute(
         """SELECT * FROM products WHERE shop_id=? AND first_seen BETWEEN ? AND ? AND first_seen > ?

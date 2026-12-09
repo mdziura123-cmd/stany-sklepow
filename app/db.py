@@ -626,6 +626,7 @@ def save_snapshot(shop_id: int, day: str, items, ts: str | None = None) -> dict:
         summary["arrived"] = _settle_announcements(c, shop_id, ts)
     if any_status and not status_ready:
         set_setting(f"status_ready_{shop_id}", ts)
+    bump_rev()
     return summary
 
 
@@ -697,6 +698,7 @@ def mark_removed(shop_id: int, ts: str) -> dict:
             c.execute("INSERT INTO offer_events(shop_id, product_id, ts, prev_ts, kind) VALUES (?,?,?,?,'removed')",
                       (shop_id, pid, ts, prev))
             c.execute("UPDATE products SET gone_ts=? WHERE id=?", (ts, pid))
+    bump_rev()
     return {"removed": len(missing), "skipped": False}
 
 
@@ -850,3 +852,19 @@ def last_site_stat(shop_id: int, key: str, before: str | None = None):
         args.append(before)
     r = conn().execute(q + " ORDER BY ts DESC LIMIT 1", args).fetchone()
     return (r[0], r[1]) if r else None
+
+
+# ---------------------------------------------------------------- numer wersji danych
+
+def data_rev() -> int:
+    """Rośnie przy każdej zmianie danych (odczyt stanów, ceny ze stron, zapowiedzi). Służy do odświeżania
+    pamięci podręcznej i otwartych stron w przeglądarce."""
+    r = conn().execute("SELECT value FROM settings WHERE key='data_rev'").fetchone()
+    try:
+        return int(json.loads(r[0])) if r else 0
+    except (TypeError, ValueError):
+        return 0
+
+
+def bump_rev():
+    set_setting("data_rev", data_rev() + 1)

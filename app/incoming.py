@@ -285,4 +285,5 @@ def check_shop(shop: dict, cfg: dict, stop: threading.Event | None = None, limit
         if info["deliveries"] or info["orderable"]:
             found += 1
     log.info("Dostawy %s: sprawdzono %d stron, z informacją %d, błędów %d", shop["name"], checked, found, errors)
+    db.bump_rev()
     return {"checked": checked, "found": found, "errors": errors, "requests": fetcher.requests}

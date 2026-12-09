@@ -186,3 +186,37 @@
     });
   });
 })();
+
+// ---------------------------------------------------------------- nowe dane → odświeżenie otwartej strony
+(() => {
+  const rev = document.body.dataset.rev;
+  if (rev === undefined) return;
+  let stale = false, toast = null;
+  const busy = () => document.querySelector("dialog[open]") ||
+    (document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
+  const showToast = () => {
+    if (toast) return;
+    toast = document.createElement("button");
+    toast.type = "button";
+    toast.className = "fresh-toast";
+    toast.textContent = "Są nowe dane – kliknij, aby odświeżyć";
+    toast.addEventListener("click", () => location.reload());
+    document.body.appendChild(toast);
+  };
+  const refreshIfIdle = () => {
+    if (!stale) return;
+    if (document.visibilityState === "visible" && !busy()) location.reload();
+    else showToast();
+  };
+  const check = async () => {
+    if (stale) return refreshIfIdle();
+    try {
+      const s = await (await fetch("/status", {cache: "no-store"})).json();
+      if (s.running) return;                       // pobieranie trwa – odświeżymy po jego końcu
+      if (String(s.rev) !== String(rev)) { stale = true; refreshIfIdle(); }
+    } catch (_) {}
+  };
+  setInterval(check, 60000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+  window.addEventListener("pageshow", (e) => { if (e.persisted) check(); });   // powrót przyciskiem „Wstecz”
+})();

@@ -117,6 +117,7 @@ def render(_tpl, req=None, **ctx):
     ctx.setdefault("path", urlparse(req.path).path if req else "")
     ctx.setdefault("run_hours_txt", db.run_hours_text())
     ctx.setdefault("global_hours_txt", db.run_hours_text())
+    ctx.setdefault("data_rev", db.data_rev())   # przy każdej stronie – do automatycznego odświeżania
     return env.get_template(_tpl).render(**ctx)
 
 
@@ -707,7 +708,7 @@ def settings_updates(req, q):
 
 @route("GET", "/status")
 def status_json(req, q):
-    raise Raw(json.dumps(runner.status, default=str), "application/json")
+    raise Raw(json.dumps({**runner.status, "rev": db.data_rev()}, default=str), "application/json")
 
 
 @route("GET", r"/api/shop/(\d+)/summary")
@@ -759,6 +760,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
+        if ctype.startswith(("text/html", "application/json", "text/csv")) and not (headers or {}).get("Cache-Control"):
+            # strony i API zawsze świeże – bez starych wersji z pamięci przeglądarki
+            self.send_header("Cache-Control", "no-store")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
