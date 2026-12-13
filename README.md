@@ -35,6 +35,18 @@ Dane są przybliżone (sprzedaż i dostawa z tego samego dnia się sumują), ale
 Korekty magazynowe (stan spada i następnego dnia wraca do tej samej wartości) nie są liczone
 ani jako sprzedaż, ani jako dostawa.
 
+## Przerwane pobieranie
+
+Jeśli odczyt stanów zostanie przerwany (błąd sieci lub strony sklepu w połowie listy, restart serwera
+albo kontenera), aplikacja zapamiętuje postęp: które listy są już odczytane i na której stronie się
+zatrzymała. **Co 30 minut** ponawia odczyt i dokańcza go **od miejsca przerwania**, a nie od początku,
+z tą samą godziną odczytu (np. 8:00). Próbuje aż do skutku, ale najpóźniej **2 godziny przed następnym
+zaplanowanym pobraniem** (dla 8:00 / 17:00 / 23:00: do 15:00, 21:00 i 6:00). Gdy ten termin minie,
+zapisuje to, co zdążyła odczytać, jako odczyt częściowy.
+
+Ręczne „zatrzymaj” na pasku pobierania kończy odczyt bez wznawiania. W nagłówku sklepu widać
+znacznik „dokończenie odczytu … o …”, dopóki czeka dokończenie.
+
 ## Ustawienia systemu
 
 - **Powiadomienia** – poranne podsumowanie i alerty do Home Assistant (usługa `notify.…`) lub e-mailem.

@@ -12,7 +12,7 @@ import logging
 import re
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from urllib import robotparser
 from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
@@ -393,7 +393,8 @@ class Report:
 
 
 class Crawler:
-    def __init__(self, cfg: dict, stop: threading.Event | None = None, progress=None):
+    def __init__(self, cfg: dict, stop: threading.Event | None = None, progress=None,
+                 state: dict | None = None, save_state=None):
         self.cfg = cfg
         self.rules = Rules.from_config(cfg)
         self.fetcher = Fetcher(cfg, stop)
@@ -402,6 +403,30 @@ class Crawler:
         self.detected = dict(cfg.get("detected") or {})
         self.max_pages = int(cfg.get("max_pages") or 300)
         self.product_urls: list[str] = []
+        # wznawianie przerwanego odczytu: state = zapisany postęp, save_state(state) – zapis do bazy
+        self.state: dict = state if state is not None else {}
+        self._save_state = save_state
+        self._live: dict[str, dict[str, Item]] = {}   # produkty znalezione w źródłach (do zapisu postępu)
+        self._pp_items: dict[str, Item] | None = None
+        self._last_ck = time.monotonic()
+        self.resumed = bool(self.state.get("sources"))
+
+    # --- zapis postępu
+    def checkpoint(self, force: bool = False):
+        """Zapisuje postęp co ~30 s (i zawsze przy force), żeby po przerwie zacząć od miejsca zatrzymania."""
+        if not self._save_state or (not force and time.monotonic() - self._last_ck < 30):
+            return
+        self._last_ck = time.monotonic()
+        src = self.state.setdefault("src", {})
+        for url, found in self._live.items():
+            if url in src:
+                src[url]["found"] = {k: asdict(i) for k, i in found.items()}
+        if self._pp_items is not None:
+            self.state["pp_items"] = {k: asdict(i) for k, i in self._pp_items.items()}
+        try:
+            self._save_state(self.state)
+        except Exception:  # noqa: BLE001
+            log.exception("Nie udało się zapisać postępu odczytu")
 
     # --- źródła (kategorie)
     def discover_sources(self) -> list[tuple[str, str]]:
@@ -489,37 +514,7 @@ class Crawler:
         return pag
 
     # --- jedna lista
-    def crawl_listing(self, url: str, label: str, items: dict[str, Item]):
-        first = self._parse(url)
-        info = {"url": url, "label": label, "found": 0, "total": None, "pages": 0}
-        self.report.sources.append(info)
-        if not first:
-            info["error"] = "nie pobrano"
-            return
-        info["total"] = first.total
-        found: dict[str, Item] = {i.key: i for i in first.items}
-        info["pages"] = 1
-        need_more = first.items and (first.total is None or first.total > len(first.items))
-        if need_more:
-            pag = self._pagination(url, first)
-            if pag["type"] != "none":
-                start = 1 if pag.get("size_param") else 2
-                for n in range(start, self.max_pages + 1):
-                    if pag["type"] == "size_only" and n > 1:
-                        break
-                    pg = self._parse(self.page_url(url, pag, n))
-                    info["pages"] += 1
-                    self.progress(source=label, page=n, found=len(found))
-                    if not pg or not pg.items:
-                        break
-                    new = [i for i in pg.items if i.key not in found]
-                    if not new and n > 1:
-                        break
-                    for i in new:
-                        found[i.key] = i
-                    if first.total and len(found) >= first.total:
-                        break
-        size = first.total or len(found)
+    def _merge(self, found: dict[str, Item], label: str, size: int, items: dict[str, Item]):
         for key, it in found.items():
             prev = items.get(key)
             if prev is None or size < prev.category_size:
@@ -527,10 +522,88 @@ class Crawler:
                 items[key] = it
             else:  # zaktualizuj stan, zostaw dokładniejszą kategorię
                 prev.stock, prev.price, prev.available, prev.on_request = it.stock, it.price or prev.price, it.available, it.on_request
+
+    def _parse_checked(self, url: str) -> tuple[Page | None, bool]:
+        """(strona, czy_błąd_pobrania) – brak strony z powodu błędu sieci/serwera, a nie końca listy."""
+        e0 = self.fetcher.errors
+        pg = self._parse(url)
+        return pg, pg is None and self.fetcher.errors > e0
+
+    def crawl_listing(self, url: str, label: str, items: dict[str, Item]):
+        src = self.state.setdefault("src", {})
+        rs = src.get(url)
+        if rs and rs.get("status") == "done":      # źródło odczytane przed przerwą
+            info = rs["info"]
+            self.report.sources.append(info)
+            if info.get("incomplete"):
+                self.report.incomplete = True
+            found = {k: Item(**v) for k, v in (rs.get("found") or {}).items()}
+            self._merge(found, label, rs["size"], items)
+            return
+        info = {"url": url, "label": label, "found": 0, "total": None, "pages": 0}
+        self.report.sources.append(info)
+        resume = rs if rs and rs.get("pag") and rs.get("next") else None
+        if resume:   # dokończ listę od strony, na której się zatrzymała
+            found = {k: Item(**v) for k, v in (resume.get("found") or {}).items()}
+            info["total"], info["pages"] = resume.get("total"), resume.get("pages", 0)
+            info["resumed_from"] = resume["next"]
+            pag, start, total = resume["pag"], resume["next"], resume.get("total")
+            need_more = True
+        else:
+            first, failed = self._parse_checked(url)
+            if not first:
+                info["error"] = "nie pobrano"
+                if failed:
+                    info["incomplete"] = True
+                    src[url] = {"status": "failed", "info": info}
+                return
+            total = first.total
+            info["total"] = total
+            found = {i.key: i for i in first.items}
+            info["pages"] = 1
+            need_more = first.items and (total is None or total > len(first.items))
+            pag = self._pagination(url, first) if need_more else {"type": "none"}
+            start = 1 if pag.get("size_param") else 2
+        rs = src[url] = {"status": "running", "pag": pag, "next": start, "total": total, "pages": info["pages"]}
+        self._live[url] = found
+        broken = False
+        if need_more and pag["type"] != "none":
+            for n in range(start, self.max_pages + 1):
+                if pag["type"] == "size_only" and n > 1:
+                    break
+                rs["next"], rs["pages"] = n, info["pages"]
+                self.checkpoint()
+                pg, failed = self._parse_checked(self.page_url(url, pag, n))
+                info["pages"] += 1
+                self.progress(source=label, page=n, found=len(found))
+                if failed:      # błąd sieci – do ponowienia od tej strony
+                    broken = True
+                    info["broken_at"] = n
+                    break
+                if not pg or not pg.items:
+                    break
+                new = [i for i in pg.items if i.key not in found]
+                if not new and n > 1:
+                    break
+                for i in new:
+                    found[i.key] = i
+                if total and len(found) >= total:
+                    break
+        size = total or len(found)
         info["found"] = len(found)
-        if first.total and len(found) < 0.9 * first.total:
+        if (total and len(found) < 0.9 * total) or broken:
             info["incomplete"] = True
             self.report.incomplete = True
+        if broken:
+            rs.update(status="failed", info=info)
+        else:
+            rs.update(status="done", info=info, size=size)
+            rs.pop("pag", None)
+            rs.pop("next", None)
+        self._merge(dict(found), label, size, items)
+        self.checkpoint(force=True)
+        if not broken:
+            self._live.pop(url, None)   # zapisane – kolejne zapisy postępu już tego nie powtarzają
 
     # --- mapa strony
     def sitemap_product_urls(self) -> list[str]:
@@ -561,13 +634,24 @@ class Crawler:
         return list(dict.fromkeys(urls))
 
     def crawl_product_pages(self, items: dict[str, Item]):
-        urls = self.sitemap_product_urls()
-        if not urls:
-            self.report.note("Mapa strony nie zawiera produktów – zostaje odczyt z list.")
-            return False
-        self.report.note(f"Tryb stron produktów: {len(urls)} produktów z mapy strony.")
+        pp = self.state.get("pp")
+        if pp and pp.get("urls"):
+            urls, start = pp["urls"], int(pp.get("next") or 1)
+            self.report.note(f"Wznawiam strony produktów od {start} z {len(urls)}.")
+        else:
+            urls, start = self.sitemap_product_urls(), 1
+            if not urls:
+                self.report.note("Mapa strony nie zawiera produktów – zostaje odczyt z list.")
+                return False
+            self.report.note(f"Tryb stron produktów: {len(urls)} produktów z mapy strony.")
+            pp = self.state["pp"] = {"urls": urls, "next": 1}
         self.report.mode_used = "product_pages"
+        self._pp_items = items
         for n, u in enumerate(urls, 1):
+            if n < start:
+                continue
+            pp["next"] = n
+            self.checkpoint()
             html = self.fetcher.get(u)
             if n % 25 == 0:
                 self.progress(source="strony produktów", page=n, found=len(items), total=len(urls))
@@ -580,6 +664,8 @@ class Crawler:
             if prev and prev.category and not it.category:
                 it.category = prev.category
             items[it.key] = it
+        pp["next"] = len(urls) + 1
+        self.checkpoint(force=True)
         return True
 
     def crawl_single_products(self, items: dict[str, Item]):
@@ -603,9 +689,23 @@ class Crawler:
         items: dict[str, Item] = {}
         mode = self.cfg.get("mode", "auto")
         use_pages = mode == "product_pages" or (mode == "auto" and self.detected.get("mode") == "product_pages")
-        sources = self.discover_sources()
+        st = self.state
+        if st.get("sources"):
+            sources = [tuple(x) for x in st["sources"]]
+            self.product_urls = list(st.get("product_urls") or [])
+            done = sum(1 for v in (st.get("src") or {}).values() if v.get("status") == "done")
+            self.report.note(f"Wznawiam przerwany odczyt: {done} z {len(sources)} list już odczytanych.")
+        else:
+            sources = self.discover_sources()
+            st["sources"] = [list(x) for x in sources]
+            st["product_urls"] = self.product_urls
+            self.checkpoint(force=True)
         self.report.note(f"Listy produktów do sprawdzenia: {len(sources)}")
-        if use_pages:
+        if st.get("pp"):  # przerwany odczyt stron produktów
+            items.update({k: Item(**v) for k, v in (st.get("pp_items") or {}).items()})
+            if self.crawl_product_pages(items):
+                return items
+        if use_pages and not st.get("pp"):
             # kategorie z pierwszych stron list, potem pełny odczyt stron produktów
             for url, label in sources:
                 self.crawl_listing_first(url, label, items)
@@ -627,6 +727,22 @@ class Crawler:
             if self.crawl_product_pages(items):
                 self.detected["mode"] = "product_pages"
         return items
+
+    def collected(self) -> dict[str, Item]:
+        """Wszystko, co zapisany postęp zawiera (do zapisania częściowego odczytu, gdy minie termin ponowień)."""
+        items: dict[str, Item] = {}
+        src = self.state.get("src") or {}
+        for url, label in [tuple(x) for x in self.state.get("sources") or []]:
+            rs = src.get(url) or {}
+            found = {k: Item(**v) for k, v in (rs.get("found") or {}).items()}
+            if found:
+                self._merge(found, label, rs.get("size") or rs.get("total") or len(found), items)
+        items.update({k: Item(**v) for k, v in (self.state.get("pp_items") or {}).items()})
+        return items
+
+    def failed_sources(self) -> list[str]:
+        """Listy przerwane błędem pobierania – można je dokończyć przy następnej próbie."""
+        return [u for u, v in (self.state.get("src") or {}).items() if v.get("status") == "failed"]
 
     def coverage(self) -> float:
         """Jaka część produktów z list z podaną liczbą została odczytana."""

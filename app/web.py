@@ -7,6 +7,7 @@ import mimetypes
 import os
 import re
 import threading
+from datetime import datetime, timedelta
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlencode, urlparse
@@ -199,8 +200,23 @@ def shop_new_post(req, q):
 def shop_ctx(shop, tab, **kw):
     kw.update(shop=shop, tab=tab, section="shop", last=db.last_run(shop["id"]),
               run_hours_txt=db.hours_text(db.shop_run_hours(shop)),
-              zero_price_n=stats.zero_price_count(shop["id"]))
+              zero_price_n=stats.zero_price_count(shop["id"]),
+              resume=_resume_info(shop["id"], kw.get("last") or db.last_run(shop["id"])))
     return kw
+
+
+def _resume_info(sid, last):
+    """Czeka dokończenie przerwanego odczytu: (godzina odczytu, kolejna próba, termin) – do nagłówka sklepu."""
+    ck = db.get_setting(f"resume_{sid}")
+    if not ck:
+        return None
+    nxt = ""
+    if last and last["finished"]:
+        try:
+            nxt = (datetime.fromisoformat(last["finished"]) + timedelta(minutes=runner.RETRY_MINUTES)).strftime("%H:%M")
+        except ValueError:
+            pass
+    return {"reading": ck.get("reading_ts", "")[11:16], "next": nxt, "deadline": ck.get("deadline", "")[11:16]}
 
 
 @route("GET", "/search")
