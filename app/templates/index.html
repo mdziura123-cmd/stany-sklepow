@@ -2,49 +2,102 @@
 {% from "_ui.html" import icon, status, empty, delta %}
 {% block title %}Pulpit · Stany sklepów{% endblock %}
 {% block content %}
+{%- set ready = shops|selectattr('ov.enough')|list -%}
+{%- set ns = namespace(value=0, sold=0, deliv=0, stock=0, low=0, products=0) -%}
+{%- for s in shops -%}
+  {%- set ns.stock = ns.stock + (s.ov.stock_value or 0) -%}
+  {%- set ns.products = ns.products + (s.counts.products or 0) -%}
+  {%- if s.ov.enough -%}
+    {%- set ns.value = ns.value + s.ov.t.value -%}
+    {%- set ns.sold = ns.sold + s.ov.t.sold -%}
+    {%- set ns.deliv = ns.deliv + s.ov.t.delivered -%}
+    {%- set ns.low = ns.low + (s.ov.low|length) -%}
+  {%- endif -%}
+{%- endfor -%}
 <div class="page-head">
   <div>
     <h1>Pulpit</h1>
-    <div class="sub">Podsumowanie ostatniego dnia we wszystkich sklepach</div>
+    <div class="sub hello">
+      <span>Ostatni dzień we wszystkich sklepach</span>
+      <span class="chip">{{ icon('store') }}{{ shops|length }} {{ 'sklep' if shops|length == 1 else ('sklepy' if shops|length in (2,3,4) else 'sklepów') }}</span>
+      <span class="chip">{{ icon('clock') }}pobieranie {{ global_hours_txt }}</span>
+    </div>
   </div>
-  <div class="actions"><a class="btn" href="/shop/new">{{ icon('plus') }}Dodaj sklep</a></div>
+  <div class="actions">
+    <a class="btn ghost" href="/competition">{{ icon('chart') }}Konkurencja</a>
+    <a class="btn" href="/shop/new">{{ icon('plus') }}Dodaj sklep</a>
+  </div>
 </div>
 
 {% if not shops %}
 <div class="card">{{ empty('Nie masz jeszcze żadnego sklepu', 'Dodaj sklep, podając link do jego strony głównej albo do kategorii.', 'store') }}
   <div style="text-align:center;padding-bottom:30px"><a class="btn" href="/shop/new">{{ icon('plus') }}Dodaj pierwszy sklep</a></div>
 </div>
+{% else %}
+<div class="stats">
+  <div class="stat c1"><div class="s-ic">{{ icon('trend') }}</div>
+    <div class="s-lab">Sprzedaż (netto)</div><div class="s-val">{{ ns.value|money(0) if ready else '–' }}</div>
+    <div class="s-foot">{{ 'ostatni dzień · ' ~ ready|length ~ ' z ' ~ shops|length ~ ' sklepów' if ready else 'po drugim dniu pobierania' }}</div></div>
+  <div class="stat c2"><div class="s-ic">{{ icon('check') }}</div>
+    <div class="s-lab">Sprzedane sztuki</div><div class="s-val">{{ ns.sold|num if ready else '–' }}</div>
+    <div class="s-foot">ostatni dzień</div></div>
+  <div class="stat c3"><div class="s-ic">{{ icon('truck') }}</div>
+    <div class="s-lab">Przybyło w dostawach</div><div class="s-val">{{ ns.deliv|num if ready else '–' }}</div>
+    <div class="s-foot">szt. · ostatni dzień</div></div>
+  <div class="stat c4"><div class="s-ic">{{ icon('box') }}</div>
+    <div class="s-lab">Wartość magazynu</div><div class="s-val">{{ ns.stock|money(0) }}</div>
+    <div class="s-foot">{{ ns.products|num }} produktów</div></div>
+  <div class="stat c5"><div class="s-ic">{{ icon('alert') }}</div>
+    <div class="s-lab">Kończy się (≤ 14 dni)</div><div class="s-val">{{ ns.low|num }}</div>
+    <div class="s-foot">{{ 'pozycji do uzupełnienia' if ns.low else 'nic pilnego' }}</div></div>
+</div>
 {% endif %}
 
 <div class="grid g2">
 {% for s in shops %}
-  {% set ov = s.ov %}
-  <a class="card shop-card" href="/shop/{{ s.shop.id }}">
-    <div class="top">
-      <div>
-        <h2>{{ s.shop.name }}</h2>
-        <div class="host">{{ s.shop.config.start_url }}</div>
+  {% set ov = s.ov %}{% set sid = s.shop.id %}
+  <section class="card shop-tile">
+    <a class="st-head" href="/shop/{{ sid }}">
+      <div class="who">
+        <span class="avatar">{{ s.shop.name[:1]|upper }}</span>
+        <div style="min-width:0"><h2>{{ s.shop.name }}</h2><div class="host">{{ s.shop.config.start_url }}</div></div>
       </div>
       {% if s.last %}{{ status(s.last.status) }}{% endif %}
-    </div>
+    </a>
+    <div class="st-body">
     {% if ov.enough %}
-    <div class="mini">
-      <div><span>Sprzedaż {{ ov.range.end|short }}</span><b>{{ ov.t.value|money(0) }}</b></div>
-      <div><span>Sprzedane szt.</span><b>{{ ov.t.sold|num }}</b></div>
-      <div><span>Dostawy szt.</span><b>{{ ov.t.delivered|num }}</b></div>
-    </div>
-    {{ charts.sparkline(s.spark_sold, '--series-1', 520, 46, fluid=true) }}
-    <div class="small muted" style="margin-top:8px">Wartość sprzedaży z 30 dni · {{ s.counts.products|num }} produktów · magazyn {{ ov.stock_value|money(0) }}</div>
+      <div class="mini">
+        <div><span>Sprzedaż {{ ov.range.end|short }}</span><b>{{ ov.t.value|money(0) }}</b></div>
+        <div><span>Sprzedane szt.</span><b>{{ ov.t.sold|num }}</b></div>
+        <div><span>Dostawy szt.</span><b>{{ ov.t.delivered|num }}</b></div>
+      </div>
+      {{ charts.sparkline(s.spark_sold, '--series-1', 520, 56, fluid=true, area=true) }}
+      <div class="small muted" style="margin-top:6px">Wartość sprzedaży z 30 dni · {{ s.counts.products|num }} produktów · magazyn {{ ov.stock_value|money(0) }}</div>
+      {% if ov.low %}
+      <div class="alerts-row">
+        <a class="pill bad" href="/shop/{{ sid }}/stock">{{ icon('alert') }}{{ ov.low|length }} kończy się</a>
+        {% for x in ov.low[:2] %}<a class="pill warn" href="/shop/{{ sid }}/product/{{ x.id }}" title="{{ x.name }}">{{ x.name|truncate(26, true, '…') }} · {{ x.days_left|days }}</a>{% endfor %}
+      </div>
+      {% endif %}
     {% else %}
-    <div class="mini">
-      <div><span>Produktów</span><b>{{ s.counts.products|num }}</b></div>
-      <div><span>Magazyn</span><b>{{ ov.stock_value|money(0) }}</b></div>
-      <div><span>Odczytów</span><b>{{ ov.range.days|length }}</b></div>
-    </div>
-    <div class="small muted">Analiza pojawi się po drugim dniu pobierania.</div>
+      <div class="mini">
+        <div><span>Produktów</span><b>{{ s.counts.products|num }}</b></div>
+        <div><span>Magazyn</span><b>{{ ov.stock_value|money(0) }}</b></div>
+        <div><span>Odczytów</span><b>{{ ov.range.days|length }}</b></div>
+      </div>
+      <div class="small muted">Analiza pojawi się po drugim dniu pobierania.</div>
     {% endif %}
-    {% if s.last %}<div class="small muted" style="margin-top:6px">Ostatnie pobranie: {{ s.last.started[:16]|replace("T"," ") }}</div>{% endif %}
-  </a>
+      <div class="quick">
+        <a href="/shop/{{ sid }}/sales">{{ icon('chart') }}Sprzedaż</a>
+        <a href="/shop/{{ sid }}/deliveries">{{ icon('truck') }}Dostawy</a>
+        <a href="/shop/{{ sid }}/week">{{ icon('calendar') }}Ten tydzień</a>
+        <a href="/shop/{{ sid }}/stock">{{ icon('box') }}Magazyn</a>
+        <a href="/shop/{{ sid }}/incoming">{{ icon('clock') }}W drodze</a>
+        <a href="/shop/{{ sid }}/watch">{{ icon('star') }}Obserwowane</a>
+      </div>
+      {% if s.last %}<div class="small muted" style="margin-top:10px">Ostatnie pobranie: {{ s.last.started[:16]|replace("T"," ") }}</div>{% endif %}
+    </div>
+  </section>
 {% endfor %}
 </div>
 {% endblock %}

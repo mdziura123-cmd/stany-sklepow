@@ -4,9 +4,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#2a78d6">
+<meta name="theme-color" content="#312e81">
 <title>{% block title %}Stany sklepów{% endblock %}</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232a78d6'/%3E%3Cpath d='M8 21l5-5 4 4 7-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Cpath d='M8 21l5-5 4 4 7-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/style.css?v={{ VERSION }}{{ GIT_SHA }}">
 </head>
 <body data-rev="{{ data_rev }}">
@@ -17,11 +17,11 @@
       <input type="search" name="q" placeholder="Szukaj produktu lub kodu…" value="{{ search_q or '' }}" aria-label="Szukaj produktu">
     </form>
     <nav class="nav">
-      <a href="/" class="{{ 'on' if section == 'home' }}">{{ icon('home') }}Pulpit</a>
-      <a href="/competition" class="{{ 'on' if section == 'competition' }}">{{ icon('chart') }}Analiza konkurencji</a>
+      <a href="/" class="{{ 'on' if section == 'home' }}" style="--ic:#a5b4fc">{{ icon('home') }}Pulpit</a>
+      <a href="/competition" class="{{ 'on' if section == 'competition' }}" style="--ic:#f9a8d4">{{ icon('chart') }}Analiza konkurencji</a>
       <div class="side-label">Sklepy</div>
       {% for s in shops_nav %}
-        <a href="/shop/{{ s.id }}" class="{{ 'on' if shop is defined and shop and shop.id == s.id and tab == 'dash' }}">{{ icon('store') }}{{ s.name }}</a>
+        <a href="/shop/{{ s.id }}" class="{{ 'on' if shop is defined and shop and shop.id == s.id and tab == 'dash' }}" style="--ic:{{ ['#6ee7b7','#fdba74','#67e8f9','#f0abfc','#fde68a'][loop.index0 % 5] }}">{{ icon('store') }}{{ s.name }}</a>
         {% if shop is defined and shop and shop.id == s.id %}
         <div class="sub">
           <a href="/shop/{{ s.id }}/sales" class="{{ 'on' if tab == 'sales' }}">Sprzedaż</a>
@@ -35,9 +35,9 @@
         </div>
         {% endif %}
       {% endfor %}
-      <a href="/shop/new" class="{{ 'on' if section == 'new' }}">{{ icon('plus') }}Dodaj sklep</a>
+      <a href="/shop/new" class="{{ 'on' if section == 'new' }}" style="--ic:#86efac">{{ icon('plus') }}Dodaj sklep</a>
       <div class="side-label">System</div>
-      <a href="/settings" class="{{ 'on' if section == 'settings' }}">{{ icon('settings') }}Ustawienia</a>
+      <a href="/settings" class="{{ 'on' if section == 'settings' }}" style="--ic:#cbd5e1">{{ icon('settings') }}Ustawienia</a>
       {% if auth_on %}<form method="post" action="/logout"><a href="#" onclick="this.closest('form').submit();return false">{{ icon('logout') }}Wyloguj</a></form>{% endif %}
     </nav>
     <div class="side-foot">

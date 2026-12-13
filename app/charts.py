@@ -4,9 +4,21 @@ Kolory pochodzą ze zmiennych CSS (--series-1, --series-2 …), więc działają
 w trybie jasnym i ciemnym. Podpowiedzi (tooltip) obsługuje static/app.js
 na podstawie atrybutów data-tip.
 """
+import itertools
 import math
 from html import escape
 from markupsafe import Markup
+
+
+_uid = itertools.count(1)
+
+
+def _grad(var: str, top=.32) -> tuple[str, str]:
+    """Pionowy gradient (kolor serii → przezroczysty) do wypełnienia pod linią."""
+    gid = f"g{next(_uid)}"
+    return gid, (f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1">'
+                 f'<stop offset="0" style="stop-color:var({var});stop-opacity:{top}"/>'
+                 f'<stop offset="1" style="stop-color:var({var});stop-opacity:0"/></linearGradient></defs>')
 
 
 def nice_max(v: float) -> float:
@@ -78,7 +90,9 @@ def line_chart(labels: list[str], series: list[dict], height=240, fmt=num, area=
     for s in series:
         pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(s["values"]))
         if area and n > 1:
-            parts.append(f'<polygon class="area" style="fill:var({s["var"]})" '
+            gid, defs = _grad(s["var"], .34 if len(series) == 1 else .22)
+            parts.append(defs)
+            parts.append(f'<polygon class="area" style="fill:url(#{gid})" '
                          f'points="{x(0):.1f},{T + ph} {pts} {x(n - 1):.1f},{T + ph}"/>')
         parts.append(f'<polyline class="line" style="stroke:var({s["var"]})" points="{pts}"/>')
         if n <= 31:
@@ -135,7 +149,7 @@ def bar_chart(items: list[dict], var="--series-1", height=200, fmt=num, unit="",
     return Markup("".join(parts))
 
 
-def sparkline(values: list[float], var="--series-1", width=120, height=32, fluid=False):
+def sparkline(values: list[float], var="--series-1", width=120, height=32, fluid=False, area=False):
     vals = [v for v in values if v is not None]
     if len(vals) < 2:
         return Markup("")
@@ -146,7 +160,11 @@ def sparkline(values: list[float], var="--series-1", width=120, height=32, fluid
                    for i, v in enumerate(vals))
     size = (f'preserveAspectRatio="none" style="width:100%;height:{height}px"' if fluid
             else f'width="{width}" height="{height}"')
-    return Markup(f'<svg class="spark" viewBox="0 0 {width} {height}" {size}>'
+    fill = ""
+    if area:
+        gid, defs = _grad(var, .38)
+        fill = f'{defs}<polygon style="fill:url(#{gid})" points="2,{height} {pts} {width - 2},{height}"/>'
+    return Markup(f'<svg class="spark" viewBox="0 0 {width} {height}" {size}>{fill}'
                   f'<polyline style="stroke:var({var})" vector-effect="non-scaling-stroke" points="{pts}"/></svg>')
 
 

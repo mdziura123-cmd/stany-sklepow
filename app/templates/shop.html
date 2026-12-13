@@ -26,17 +26,18 @@
 <div class="grid g-2-1">
   <section id="s-chart" class="card">
     <div class="card-head">
-      <h2>Sprzedaż i dostawy dzień po dniu</h2>
+      <h2>{{ icon('chart') }} Sprzedaż i dostawy dzień po dniu</h2>
       <div class="legend"><span><i style="background:var(--series-1)"></i>sprzedane szt.</span><span><i style="background:var(--series-2)"></i>dostawy szt.</span></div>
     </div>
     <div class="card-body">
       {{ charts.line_chart(ov.daily|map(attribute='day')|list,
          [{'name': 'Sprzedane', 'var': '--series-1', 'values': ov.daily|map(attribute='sold')|list},
-          {'name': 'Dostawy', 'var': '--series-2', 'values': ov.daily|map(attribute='delivered')|list}]) }}
+          {'name': 'Dostawy', 'var': '--series-2', 'values': ov.daily|map(attribute='delivered')|list}], area=true) }}
       <p class="hint">Każdy punkt to suma zmian z odczytów danego dnia ({{ run_hours_txt }}). Odczyt o świcie pokazuje sprzedaż z poprzedniego wieczoru i nocy.</p>
     </div>
   </section>
 
+  <div class="stack">
   <section id="s-low" class="card">
     <div class="card-head"><h2>{{ icon('alert') }} Kończy się</h2><a class="small" href="/shop/{{ shop.id }}/stock">wszystkie →</a></div>
     <div class="card-body flush">
@@ -55,28 +56,8 @@
       {% endif %}
     </div>
   </section>
-</div>
-
-<div class="grid g2 mt">
-  <section id="s-top" class="card kpi-src">
-    <div class="card-head"><h2>Najlepiej sprzedające się</h2><a class="small" href="/shop/{{ shop.id }}/sales?period={{ period }}">więcej →</a></div>
-    <div class="card-body flush">
-      {% if not ov.top %}{{ empty('Brak sprzedaży w tym okresie') }}{% else %}
-      <table>
-        <thead><tr><th></th><th>Produkt</th><th class="hide-m">Kod</th><th class="r">Szt.</th><th class="r">Wartość</th></tr></thead>
-        <tbody>
-        {% for p in ov.top %}
-          <tr><td class="rank">{{ loop.index }}</td><td>{{ product_cell(shop, p) }}</td><td class="code-col hide-m">{{ p.code or "–" }}</td>
-            <td class="r">{{ p.sold|num }}</td><td class="r"><b>{{ p.value|money }}</b></td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-      {% endif %}
-    </div>
-  </section>
-
   <section id="s-cats" class="card">
-    <div class="card-head"><h2>Kategorie</h2><a class="small" href="/shop/{{ shop.id }}/sales?period={{ period }}#kategorie">więcej →</a></div>
+    <div class="card-head"><h2>{{ icon('tag') }} Kategorie</h2><a class="small" href="/shop/{{ shop.id }}/sales?period={{ period }}#kategorie">więcej →</a></div>
     <div class="card-body flush">
       {% if not ov.categories %}{{ empty('Brak sprzedaży w tym okresie') }}{% else %}
       <table>
@@ -92,6 +73,28 @@
       {% endif %}
     </div>
   </section>
+  </div>
+</div>
+
+<div class="grid g2 mt">
+  <section id="s-top" class="card kpi-src">
+    <div class="card-head"><h2>Najlepiej sprzedające się</h2><a class="small" href="/shop/{{ shop.id }}/sales?period={{ period }}">więcej →</a></div>
+    <div class="card-body flush">
+      {% if not ov.top %}{{ empty('Brak sprzedaży w tym okresie') }}{% else %}
+      <table>
+        <thead><tr><th></th><th>Produkt</th><th class="hide-m">Kod</th><th class="r">Szt.</th><th class="r">Wartość</th></tr></thead>
+        <tbody>
+        {% set top_max = (ov.top|map(attribute='value')|max) or 1 %}
+        {% for p in ov.top %}
+          <tr><td class="rank">{{ loop.index }}</td><td>{{ product_cell(shop, p) }}<div class="meter"><i style="width:{{ '%.1f'|format(100 * p.value / top_max) }}%"></i></div></td><td class="code-col hide-m">{{ p.code or "–" }}</td>
+            <td class="r">{{ p.sold|num }}</td><td class="r"><b>{{ p.value|money }}</b></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+    </div>
+  </section>
+
 </div>
 
 {% if ov.big %}
