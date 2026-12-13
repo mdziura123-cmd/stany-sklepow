@@ -41,7 +41,8 @@ def test_week_plan():
     # zapowiedzi: W1 na piątek tego tygodnia, W2 spóźniona (wczoraj)
     pid1, pid2 = [db.conn().execute("SELECT id FROM products WHERE shop_id=? AND key=?", (sid, k)).fetchone()[0]
                   for k in ("/w/1", "/w/2")]
-    fri = start + timedelta(days=4)
+    # piątek tego tygodnia; w sobotę i niedzielę piątek już minął, więc zapowiedź na dziś
+    fri = max(start + timedelta(days=4), today)
     yest = today - timedelta(days=1)
     c = db.conn()
     for pid, d, q in ((pid1, fri, 50), (pid2, yest, 10)):
