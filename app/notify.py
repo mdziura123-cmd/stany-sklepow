@@ -1,10 +1,8 @@
-"""Powiadomienia: Home Assistant (usługa notify) i e-mail (SMTP)."""
+"""Powiadomienia e-mailem (SMTP)."""
 import logging
 import smtplib
 import ssl
 from email.message import EmailMessage
-
-import requests
 
 from . import competition, db, stats
 
@@ -13,7 +11,6 @@ log = logging.getLogger("notify")
 DEFAULTS = {
     "daily": True,          # poranne podsumowanie po każdym pobraniu
     "alerts": True,         # alerty obserwowanych produktów i duże zamówienia
-    "ha_url": "", "ha_token": "", "ha_service": "",
     "smtp_host": "", "smtp_port": 587, "smtp_security": "starttls",
     "smtp_user": "", "smtp_password": "", "smtp_from": "", "smtp_to": "",
     # alerty zmian w ofercie, wysyłane zaraz po odczycie
@@ -34,8 +31,6 @@ def settings() -> dict:
 
 def channels(s: dict) -> list[str]:
     out = []
-    if s["ha_url"] and s["ha_token"] and s["ha_service"]:
-        out.append("Home Assistant")
     if s["smtp_host"] and s["smtp_to"]:
         out.append("e-mail")
     return out
@@ -45,20 +40,6 @@ def send(title: str, message: str, s: dict | None = None) -> list[str]:
     """Wysyła wiadomość wszystkimi skonfigurowanymi kanałami; zwraca listę błędów."""
     s = s or settings()
     errors = []
-    if s["ha_url"] and s["ha_token"] and s["ha_service"]:
-        try:
-            service = s["ha_service"].strip()
-            domain, _, name = service.partition(".")
-            if not name:
-                domain, name = "notify", service
-            r = requests.post(
-                f'{s["ha_url"].rstrip("/")}/api/services/{domain}/{name}',
-                headers={"Authorization": f'Bearer {s["ha_token"].strip()}'},
-                json={"title": title, "message": message}, timeout=20)
-            if r.status_code >= 300:
-                errors.append(f"Home Assistant: HTTP {r.status_code} {r.text[:200]}")
-        except requests.RequestException as e:
-            errors.append(f"Home Assistant: {e}")
     if s["smtp_host"] and s["smtp_to"]:
         try:
             msg = EmailMessage()

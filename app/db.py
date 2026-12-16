@@ -220,6 +220,7 @@ def init():
     c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES ('schema', ?)", (str(SCHEMA_VERSION),))
     c.commit()
     _migrate_run_hours()
+    _drop_home_assistant()
     if not get_setting("announcements_settled_v1"):
         n = settle_past_announcements()
         set_setting("announcements_settled_v1", True)
@@ -239,6 +240,15 @@ def migrate_v4():
                   "WHERE cur_avail IS NULL AND cur_stock IS NOT NULL")
         c.execute("UPDATE snapshots SET avail = CASE WHEN stock > 0 THEN 1 ELSE 0 END "
                   "WHERE avail IS NULL AND stock IS NOT NULL")
+
+
+def _drop_home_assistant():
+    """Połączenie z Home Assistant usunięte z aplikacji – kasuje zapisany adres, token i klucz API."""
+    n = get_setting("notify") or {}
+    if any(k.startswith("ha_") for k in n):
+        set_setting("notify", {k: v for k, v in n.items() if not k.startswith("ha_")})
+    with conn() as c:
+        c.execute("DELETE FROM settings WHERE key='api_key'")
 
 
 def _migrate_run_hours():

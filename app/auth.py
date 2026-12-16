@@ -1,4 +1,4 @@
-"""Opcjonalne hasło do panelu i klucz do API (dla Home Assistant)."""
+"""Opcjonalne hasło do panelu."""
 import hashlib
 import hmac
 import secrets
@@ -16,14 +16,6 @@ def _secret() -> str:
         s = secrets.token_hex(32)
         db.set_setting("secret", s)
     return s
-
-
-def api_key() -> str:
-    k = db.get_setting("api_key")
-    if not k:
-        k = secrets.token_urlsafe(18)
-        db.set_setting("api_key", k)
-    return k
 
 
 def password_set() -> bool:

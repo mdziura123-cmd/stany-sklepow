@@ -622,7 +622,7 @@ def settings_view(req, q):
     updates.check_in_background()
     return render("settings.html", req, section="settings", n=notify.settings(),
                   channels=notify.channels(notify.settings()), backups=backup.list_backups(),
-                  keep=backup.keep_count(), api_key=auth.api_key(), msg=q.get("msg", ""),
+                  keep=backup.keep_count(), msg=q.get("msg", ""),
                   err=q.get("err", ""), backup_dir=config.BACKUP_DIR)
 
 
@@ -641,7 +641,7 @@ def settings_notify(req, q):
                 s[k] = max(0, int(v) if k == "comp_many" else v)
             except ValueError:
                 pass
-        elif k in ("ha_token", "smtp_password"):
+        elif k == "smtp_password":
             if f.get(k):  # puste pole = bez zmian
                 s[k] = f.get(k).strip()
             if f.get(f"clear_{k}") == "1":
@@ -687,13 +687,6 @@ def settings_password(req, q):
     raise Redirect("/settings?msg=" + quote("Ustawiono hasło.") + "#bezpieczenstwo", cookie=auth.make_session())
 
 
-@route("POST", "/settings/apikey")
-def settings_apikey(req, q):
-    db.set_setting("api_key", "")
-    auth.api_key()
-    raise Redirect("/settings?msg=" + quote("Wygenerowano nowy klucz API.") + "#bezpieczenstwo")
-
-
 @route("POST", "/settings/backup")
 def settings_backup(req, q):
     f = req.form()
@@ -726,28 +719,6 @@ def settings_updates(req, q):
 @route("GET", "/status")
 def status_json(req, q):
     raise Raw(json.dumps({**runner.status, "rev": db.data_rev()}, default=str), "application/json")
-
-
-@route("GET", r"/api/shop/(\d+)/summary")
-def api_summary(req, q, sid):
-    """Dane dla czujników REST w Home Assistant."""
-    shop = shop_or_404(sid)
-    period = period_of(q, "1")
-    ov = stats.overview(shop, period)
-    last = db.last_run(shop["id"])
-    out = {"shop": shop["name"], "from": ov["range"].start, "to": ov["range"].end,
-           "stock_value": round(ov["stock_value"], 2), "products": ov["products"],
-           "last_run": dict(last) if last else None}
-    if ov["enough"]:
-        t = ov["t"]
-        out.update(sold_units=t["sold"], sold_value=round(t["value"], 2), sold_products=t["sold_products"],
-                   delivered_units=t["delivered"], delivery_products=t["deliv_products"],
-                   top=[{"name": p["name"], "sold": p["sold"], "value": round(p["value"], 2)} for p in ov["top"][:5]],
-                   top_category=ov["categories"][0]["name"] if ov["categories"] else None,
-                   running_low=len(stats.days_of_supply(shop, max_days=7)),
-                   bez_ceny=stats.zero_price_count(shop["id"]),
-                   alerts=stats.alerts(shop, ov["range"].end))
-    raise Raw(json.dumps(out, ensure_ascii=False, default=str), "application/json")
 
 
 # ---------------------------------------------------------------- serwer
@@ -786,10 +757,8 @@ class Handler(BaseHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(data)
 
-    def _authorized(self, path, q) -> bool:
+    def _authorized(self, path) -> bool:
         if not auth.password_set() or any(path.startswith(p) for p in PUBLIC):
-            return True
-        if path.startswith("/api/") and q.get("key") and q.get("key") == auth.api_key():
             return True
         return auth.valid_session(self.cookie(auth.COOKIE))
 
@@ -803,9 +772,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, fh.read(), mimetypes.guess_type(fn)[0] or "application/octet-stream",
                                       {"Cache-Control": "max-age=600"})
             return self._send(404, "Nie znaleziono")
-        if not self._authorized(u.path, q):
-            if u.path.startswith("/api/"):
-                return self._send(401, '{"error":"unauthorized"}', "application/json")
+        if not self._authorized(u.path):
             return self._send(303, "", headers={"Location": "/login?next=" + quote(self.path)})
         for m, rx, fn in ROUTES:
             if m != method:

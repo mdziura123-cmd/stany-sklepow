@@ -53,8 +53,8 @@ znacznik „dokończenie odczytu … o …”, dopóki czeka dokończenie.
 
 ## Ustawienia systemu
 
-- **Powiadomienia** – poranne podsumowanie i alerty do Home Assistant (usługa `notify.…`) lub e-mailem.
-- **Hasło do panelu** – opcjonalne; dla Home Assistant jest wtedy klucz API.
+- **Powiadomienia** – poranne podsumowanie i alerty e-mailem.
+- **Hasło do panelu** – opcjonalne.
 - **Kopie zapasowe** – codziennie po pobraniu, w folderze `/DATA/Backup/stany-sklepow` (domyślnie 14 ostatnich).
 - **Aktualizacje** – panel pokazuje, czy na GitHubie jest nowsza wersja.
 
@@ -122,26 +122,6 @@ Ręcznie: w CasaOS ustawienia aplikacji → **Update** albo w terminalu
 
 Jeśli serwer był wyłączony o tej godzinie, pobranie odbędzie się zaraz po jego włączeniu.
 Gdy strona nie działa, aplikacja próbuje maksymalnie 3 razy dziennie, co godzinę.
-
-## Home Assistant
-
-`GET /api/shop/<id>/summary?period=1` zwraca JSON (sprzedane sztuki, wartość, dostawy, top 5,
-wartość magazynu, liczba kończących się produktów, alerty). Gdy ustawisz hasło do panelu, dodaj
-do adresu `&key=…` (klucz jest w Ustawieniach).
-Przykład czujnika:
-
-```yaml
-rest:
-  - resource: http://ADRES-SERWERA:8090/api/shop/1/summary
-    scan_interval: 3600
-    sensor:
-      - name: Ringsen sprzedane wczoraj
-        value_template: "{{ value_json.sold_units }}"
-        unit_of_measurement: szt
-      - name: Ringsen dostawy wczoraj
-        value_template: "{{ value_json.delivered_units }}"
-        unit_of_measurement: szt
-```
 
 ## Diagnoza
 
@@ -212,7 +192,7 @@ Dla innych sklepów liczniki i status ustawisz w ustawieniach sklepu → Zaawans
 3. Produkty do obserwowania oznacz gwiazdką (lista produktów sklepu).
 4. W **Ustawieniach → Powiadomienia → Zmiany w ofercie** włącz alerty o dużych zmianach cen (próg %),
    wyprzedaniu, powrocie do sprzedaży i dużej liczbie zmian w jednym odczycie. Alerty idą zaraz po
-   odczycie przez Home Assistant lub e-mail; domyślnie dotyczą tylko obserwowanych produktów.
+   odczycie e-mailem; domyślnie dotyczą tylko obserwowanych produktów.
 
 Nieudane pobranie jest ponawiane (najwcześniej po godzinie, maks. 3 razy na godzinę z harmonogramu),
 a wszystkie próby z czasem, statusem i logiem widać w zakładce **Diagnostyka** sklepu.

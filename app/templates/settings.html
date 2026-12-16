@@ -28,14 +28,6 @@
   <label class="check"><input type="checkbox" name="comp_back" value="1" {{ 'checked' if n.comp_back }}> Powrót produktu do sprzedaży</label>
   <p class="hint">Próg „dużo zmian” dotyczy całego sklepu, niezależnie od wyboru produktów. 0 wyłącza dany alert.</p>
 
-  <h3 style="margin-top:18px">Home Assistant</h3>
-  <label>Adres Home Assistant<input name="ha_url" value="{{ n.ha_url }}" placeholder="http://192.168.1.10:8123"></label>
-  <label>Token dostępu długoterminowego
-    <input name="ha_token" type="password" placeholder="{{ '•••••••• (zapisany – zostaw puste, aby nie zmieniać)' if n.ha_token else 'Profil → Bezpieczeństwo → Tokeny' }}" autocomplete="off"></label>
-  {% if n.ha_token %}<label class="check"><input type="checkbox" name="clear_ha_token" value="1"> Usuń zapisany token</label>{% endif %}
-  <label>Usługa powiadomień<input name="ha_service" value="{{ n.ha_service }}" placeholder="notify.mobile_app_twoj_telefon">
-    <span class="hint">Nazwę znajdziesz w HA: Narzędzia deweloperskie → Akcje → wpisz „notify”.</span></label>
-
   <h3 style="margin-top:18px">E-mail</h3>
   <div class="row">
     <label>Serwer SMTP<input name="smtp_host" value="{{ n.smtp_host }}" placeholder="smtp.gmail.com"></label>
@@ -103,10 +95,6 @@
       </div>
       <p class="hint">{{ 'Panel jest chroniony hasłem.' if auth_on else 'Panel jest teraz dostępny bez hasła dla każdego w sieci domowej.' }}</p>
     </form>
-    <h3 style="margin-top:18px">Klucz API (Home Assistant)</h3>
-    <p class="small">Gdy hasło jest ustawione, czujniki REST w Home Assistant muszą dodawać klucz do adresu:</p>
-    <code>/api/shop/1/summary?key={{ api_key }}</code>
-    <form method="post" action="/settings/apikey" style="margin-top:10px"><button class="btn ghost small">{{ icon('refresh') }}Wygeneruj nowy klucz</button></form>
   </section>
 
   <section class="card pad form" id="kopie">
