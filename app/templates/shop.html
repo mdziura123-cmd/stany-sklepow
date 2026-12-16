@@ -39,7 +39,7 @@
 
   <div class="stack">
   <section id="s-low" class="card">
-    <div class="card-head"><h2>{{ icon('alert') }} Kończy się</h2><a class="small" href="/shop/{{ shop.id }}/stock">wszystkie →</a></div>
+    <div class="card-head"><h2>{{ icon('alert') }} Kończy się</h2><a class="small" href="/shop/{{ shop.id }}/stock">wszystkie{% if ov.low_n > ov.low|length %} {{ ov.low_n|num }}{% endif %} →</a></div>
     <div class="card-body flush">
       {% if not ov.low %}{{ empty('Nic się nie kończy', 'Żaden sprzedawany produkt nie skończy się w ciągu 14 dni.', 'check') }}{% else %}
       <table>

@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import auth, backup, charts, competition, config, db, notify, presets, runner, stats, tech, updates, weekplan
+from . import auth, backup, charts, competition, config, dashboard, db, notify, presets, runner, stats, tech, updates, weekplan
 from .scraper import Rules, test_shop
 
 log = logging.getLogger("web")
@@ -168,14 +168,15 @@ def logout(req, q):
 @route("GET", "/")
 def index(req, q):
     shops = []
-    for s in db.list_shops():
+    all_shops = db.list_shops()
+    for s in all_shops:
         ov = stats.overview(s, "1")
-        spark = [r["stock_value"] for r in db.shop_day_rows(s["id"])][-30:]
         daily = stats.daily_series(s["id"], stats._shift(ov["range"].last, -29), ov["range"].last) \
             if ov["enough"] else []
         shops.append({"shop": s, "last": db.last_run(s["id"]), "ov": ov, "counts": db.counts(s["id"]),
-                      "spark_value": spark, "spark_sold": [d["value"] for d in daily]})
-    return render("index.html", req, shops=shops, section="home")
+                      # dzisiejszy dzień trwa – na wykresie wyglądałby jak spadek
+                      "spark_sold": [d["value"] for d in daily if d["day"] < config.today()]})
+    return render("index.html", req, shops=shops, dash=dashboard.build(all_shops), section="home")
 
 
 @route("GET", "/shop/new")

@@ -162,7 +162,8 @@ def overview(shop: dict, period: str = "7") -> dict:
     out["daily"] = daily_series(sid, _shift(rg.end, -29) if rg.period in ("1", "7") else rg.start, rg.end)
     out["top"] = top_products(cur, 8)
     out["categories"] = by_category(cur)[:8]
-    out["low"] = days_of_supply(shop, limit=6, max_days=14)
+    low = days_of_supply(shop, limit=None, max_days=14)
+    out["low"], out["low_n"] = low[:6], len(low)   # lista jest skrócona, licznik – pełny
     out["big"] = big_orders(shop, rg.start, rg.end, limit=5)
     out["value_series"] = [(r["day"], r["stock_value"]) for r in rows_days[-60:]]
     return out
@@ -794,17 +795,14 @@ def _arrival_day(r) -> str:
     return (r["prev_ts"] or "")[:10] or r["day"]
 
 
-def incoming_page(shop: dict) -> dict:
+def upcoming_deliveries(shop: dict) -> list[dict]:
+    """Otwarte zapowiedzi dostaw z oceną, czy towaru wystarczy (W drodze, Pulpit)."""
     sid = shop["id"]
-    c = db.conn()
     days = db.shop_days(sid)
-    last = days[-1] if days else None
     today = config.today()
-    sold, span = _avg_daily_sales(sid, last) if len(days) >= 2 else ({}, 1)
-
-    # zapowiedzi widoczne teraz
+    sold, span = _avg_daily_sales(sid, days[-1]) if len(days) >= 2 else ({}, 1)
     upcoming = []
-    for r in c.execute(
+    for r in db.conn().execute(
             """SELECT a.*, p.name, p.category, p.code, p.cur_stock, p.cur_price, p.inc_order_days
                FROM announcements a JOIN products p ON p.id=a.product_id
                WHERE a.shop_id=? AND a.status='open' ORDER BY a.date, p.name""", (sid,)):
@@ -823,6 +821,19 @@ def incoming_page(shop: dict) -> dict:
         upcoming.append(dict(r) | {"id": r["product_id"], "avg": avg, "until": until, "days_left": left,
                                    "cover": cover, "gap": (until - left) if left is not None else None,
                                    "value": (r["qty"] or 0) * (r["cur_price"] or 0)})
+    return upcoming
+
+
+def incoming_page(shop: dict) -> dict:
+    sid = shop["id"]
+    c = db.conn()
+    days = db.shop_days(sid)
+    last = days[-1] if days else None
+    today = config.today()
+    sold, span = _avg_daily_sales(sid, last) if len(days) >= 2 else ({}, 1)
+
+    # zapowiedzi widoczne teraz
+    upcoming = upcoming_deliveries(shop)
 
     # kalendarz: suma sztuk i liczba produktów na dzień
     cal = defaultdict(lambda: {"qty": 0.0, "products": 0, "value": 0.0})

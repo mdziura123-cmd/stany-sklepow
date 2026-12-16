@@ -2,23 +2,33 @@
 {% from "_ui.html" import icon, status, empty, delta %}
 {% block title %}Pulpit · Stany sklepów{% endblock %}
 {% block content %}
-{%- set ready = shops|selectattr('ov.enough')|list -%}
-{%- set ns = namespace(value=0, sold=0, deliv=0, stock=0, low=0, products=0) -%}
+{%- set ns = namespace(stock=0, low=0, products=0) -%}
 {%- for s in shops -%}
   {%- set ns.stock = ns.stock + (s.ov.stock_value or 0) -%}
-  {%- set ns.products = ns.products + (s.counts.products or 0) -%}
-  {%- if s.ov.enough -%}
-    {%- set ns.value = ns.value + s.ov.t.value -%}
-    {%- set ns.sold = ns.sold + s.ov.t.sold -%}
-    {%- set ns.deliv = ns.deliv + s.ov.t.delivered -%}
-    {%- set ns.low = ns.low + (s.ov.low|length) -%}
-  {%- endif -%}
+  {%- set ns.products = ns.products + (s.ov.products or 0) -%}
+  {%- set ns.low = ns.low + (s.ov.low_n or 0) -%}
 {%- endfor -%}
+{%- set day_name = 'wczoraj' if dash.is_yesterday else 'ostatni pełny dzień' -%}
+{%- macro cmp(v, txt) -%}
+{%- if v is not none -%}
+<span class="s-cmp">{% if v|abs >= 0.5 %}{{ icon('up' if v > 0 else 'down') }}{% endif %}<b>{{ v|pct if v|abs >= 0.5 else '0%' }}</b> {{ txt }}</span>
+{%- endif -%}
+{%- endmacro -%}
+{%- macro day_stat(cls, ic, label, key, money=false) -%}
+<div class="stat {{ cls }}"><div class="s-ic">{{ icon(ic) }}</div>
+    <div class="s-lab">{{ label }} {{ day_name }}</div>
+    <div class="s-val">{% if dash.t %}{{ dash.t[key]|money(0) if money else dash.t[key]|num }}{% else %}–{% endif %}</div>
+    {{ cmp(dash.vs_week[key], 'niż tydzień temu') }}
+    {{ cmp(dash.vs_avg[key], 'niż średnia z ' ~ dash.avg_n ~ ' ' ~ dash.weekday_gen) }}
+    <div class="s-foot">{% if dash.today %}dziś do {{ dash.today_until }}: <b>{{ dash.today[key]|money(0) if money else dash.today[key]|num }}</b>
+      {%- elif not dash.t %}po drugim dniu pobierania{% else %}dziś jeszcze bez odczytu{% endif %}</div></div>
+{%- endmacro -%}
 <div class="page-head">
   <div>
     <h1>Pulpit</h1>
     <div class="sub hello">
-      <span>Ostatni dzień we wszystkich sklepach</span>
+      {% if dash.day %}<span>{{ 'Wczoraj' if dash.is_yesterday else 'Ostatni pełny dzień' }}: {{ dash.weekday }}, {{ dash.day|day }}</span>
+      {% else %}<span>Wszystkie sklepy razem</span>{% endif %}
       <span class="chip">{{ icon('store') }}{{ shops|length }} {{ 'sklep' if shops|length == 1 else ('sklepy' if shops|length in (2,3,4) else 'sklepów') }}</span>
       <span class="chip">{{ icon('clock') }}pobieranie {{ global_hours_txt }}</span>
     </div>
@@ -35,27 +45,73 @@
 </div>
 {% else %}
 <div class="stats">
-  <div class="stat c1"><div class="s-ic">{{ icon('trend') }}</div>
-    <div class="s-lab">Sprzedaż (netto)</div><div class="s-val">{{ ns.value|money(0) if ready else '–' }}</div>
-    <div class="s-foot">{{ 'ostatni dzień · ' ~ ready|length ~ ' z ' ~ shops|length ~ ' sklepów' if ready else 'po drugim dniu pobierania' }}</div></div>
-  <div class="stat c2"><div class="s-ic">{{ icon('check') }}</div>
-    <div class="s-lab">Sprzedane sztuki</div><div class="s-val">{{ ns.sold|num if ready else '–' }}</div>
-    <div class="s-foot">ostatni dzień</div></div>
-  <div class="stat c3"><div class="s-ic">{{ icon('truck') }}</div>
-    <div class="s-lab">Przybyło w dostawach</div><div class="s-val">{{ ns.deliv|num if ready else '–' }}</div>
-    <div class="s-foot">szt. · ostatni dzień</div></div>
+  {{ day_stat('c1', 'trend', 'Sprzedaż (netto)', 'value', true) }}
+  {{ day_stat('c2', 'check', 'Sprzedane sztuki', 'sold') }}
+  {{ day_stat('c3', 'truck', 'Dostawy (szt.)', 'delivered') }}
   <div class="stat c4"><div class="s-ic">{{ icon('box') }}</div>
     <div class="s-lab">Wartość magazynu</div><div class="s-val">{{ ns.stock|money(0) }}</div>
     <div class="s-foot">{{ ns.products|num }} produktów</div></div>
   <div class="stat c5"><div class="s-ic">{{ icon('alert') }}</div>
     <div class="s-lab">Kończy się (≤ 14 dni)</div><div class="s-val">{{ ns.low|num }}</div>
-    <div class="s-foot">{{ 'pozycji do uzupełnienia' if ns.low else 'nic pilnego' }}</div></div>
+    <div class="s-foot">{{ 'produktów przy obecnej sprzedaży' if ns.low else 'nic pilnego' }}</div></div>
 </div>
+{% for name, note in dash.notes %}
+<p class="hint dash-note">{{ icon('alert') }}{{ name }}, {{ dash.day|short }}: {{ note }} – bez porównania.</p>
+{% endfor %}
+
+{% if dash.t or dash.today %}
+<div class="grid g2 dash-grid">
+  <section class="card" id="uwaga">
+    <div class="card-head"><h2>{{ icon('bell') }} Wymaga uwagi</h2>{% if dash.attention_n %}<span class="pill bad">{{ dash.attention_n|num }}</span>{% endif %}</div>
+    <div class="card-body flush">
+    {% if not dash.groups %}{{ empty('Nic pilnego', 'Brak zagrożonych dostaw, alertów obserwowanych i dużych zamówień.', 'check') }}{% endif %}
+    {% for g in dash.groups %}
+      <div class="att-head"><span>{{ icon(g.icon) }}{{ g.label }}</span>
+        <span class="att-links">{% for l in g.links %}<a href="{{ l.href }}">{{ l.shop ~ ': ' if shops|length > 1 }}{% if g.key == 'big' %}więcej{% else %}{{ 'wszystkie ' if shops|length == 1 }}{{ l.n|num }}{% endif %} →</a>{% endfor %}</span></div>
+      {% for r in g.rows %}
+      <a class="att-row" href="/shop/{{ r.shop_id }}/product/{{ r.id }}">
+        <span class="dot {{ r.cls }}"></span>
+        <span class="att-main"><b>{{ r.name }}</b><span class="meta">{{ r.text }}{% if r.code %} · {{ r.code }}{% endif %}{% if shops|length > 1 %} · {{ r.shop }}{% endif %}</span></span>
+      </a>
+      {% endfor %}
+    {% endfor %}
+    </div>
+  </section>
+
+  <section class="card" id="dostawy7">
+    <div class="card-head"><h2>{{ icon('truck') }} Dostawy na 7 dni</h2>
+      <span class="att-links">{% for s in shops %}<a href="/shop/{{ s.shop.id }}/week">{{ s.shop.name if shops|length > 1 else 'ten tydzień' }} →</a>{% endfor %}</span></div>
+    {% if not dash.week_products %}
+    <div class="card-body flush">{{ empty('Brak zapowiedzianych dostaw', 'Sklepy nie podają żadnej dostawy na najbliższe 7 dni.', 'truck') }}</div>
+    {% else %}
+    <div class="card-body">
+      <p class="hint" style="margin:0 0 10px">Zapowiedzi sklepu: {{ dash.week_products|num }} prod. · {{ dash.week_qty|num }} szt. · {{ dash.week_value|money(0) }}</p>
+      {% set mx = dash.week|map(attribute='products')|max %}
+      {% for d in dash.week %}
+      <div class="d7{{ ' none' if not d.products }}">
+        <span class="d7-day">{{ 'dziś' if d.today else d.name }} <i>{{ d.date|short }}</i></span>
+        <span class="d7-bar"><i style="width:{{ '%.1f'|format(100 * d.products / mx) }}%"></i></span>
+        <span class="d7-n">{% if d.products %}<b>{{ d.products|num }} prod.</b> {{ d.qty|num }} szt.{% else %}–{% endif %}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="att-head"><span>{{ icon('box') }}Największe wartościowo</span></div>
+    {% for u in dash.soon %}
+    <a class="att-row" href="/shop/{{ u.shop_id }}/product/{{ u.id }}">
+      <span class="att-main"><b>{{ u.name }}</b><span class="meta">{{ u.date|short }} · {{ u.qty|num }} szt.{% if u.cover == 'empty' %} · teraz brak{% elif u.cover == 'short' %} · zabraknie wcześniej{% endif %}{% if shops|length > 1 %} · {{ u.shop }}{% endif %}</span></span>
+      <span class="att-val">{{ u.value|money(0) }}</span>
+    </a>
+    {% endfor %}
+    {% endif %}
+    {% if dash.late %}<p class="hint" style="padding:8px 18px 14px">Po terminie i nadal zapowiedziane: {{ dash.late|num }} prod.</p>{% endif %}
+  </section>
+</div>
+{% endif %}
 {% endif %}
 
 <div class="grid g2">
 {% for s in shops %}
-  {% set ov = s.ov %}{% set sid = s.shop.id %}
+  {% set ov = s.ov %}{% set sid = s.shop.id %}{% set sd = dash.shops[sid] %}
   <section class="card shop-tile">
     <a class="st-head" href="/shop/{{ sid }}">
       <div class="who">
@@ -67,15 +123,15 @@
     <div class="st-body">
     {% if ov.enough %}
       <div class="mini">
-        <div><span>Sprzedaż {{ ov.range.end|short }}</span><b>{{ ov.t.value|money(0) }}</b></div>
-        <div><span>Sprzedane szt.</span><b>{{ ov.t.sold|num }}</b></div>
-        <div><span>Dostawy szt.</span><b>{{ ov.t.delivered|num }}</b></div>
+        <div><span>Sprzedaż {{ dash.day|short if dash.day else '' }}</span><b>{{ sd.day.value|money(0) if sd.day else '–' }}</b></div>
+        <div><span>Sprzedane szt.</span><b>{{ sd.day.sold|num if sd.day else '–' }}</b></div>
+        <div><span>Dostawy szt.</span><b>{{ sd.day.delivered|num if sd.day else '–' }}</b></div>
       </div>
       {{ charts.sparkline(s.spark_sold, '--series-1', 520, 56, fluid=true, area=true) }}
-      <div class="small muted" style="margin-top:6px">Wartość sprzedaży z 30 dni · {{ s.counts.products|num }} produktów · magazyn {{ ov.stock_value|money(0) }}</div>
+      <div class="small muted" style="margin-top:6px">Wartość sprzedaży z 30 dni (bez dzisiaj) · {{ ov.products|num }} produktów · magazyn {{ ov.stock_value|money(0) }}</div>
       {% if ov.low %}
       <div class="alerts-row">
-        <a class="pill bad" href="/shop/{{ sid }}/stock">{{ icon('alert') }}{{ ov.low|length }} kończy się</a>
+        <a class="pill bad" href="/shop/{{ sid }}/stock">{{ icon('alert') }}{{ ov.low_n|num }} kończy się</a>
         {% for x in ov.low[:2] %}<a class="pill warn" href="/shop/{{ sid }}/product/{{ x.id }}" title="{{ x.name }}">{{ x.name|truncate(26, true, '…') }} · {{ x.days_left|days }}</a>{% endfor %}
       </div>
       {% endif %}
