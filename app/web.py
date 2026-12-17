@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import auth, backup, charts, competition, config, dashboard, db, notify, presets, runner, stats, tech, updates, weekplan
+from . import auth, backup, charts, competition, config, dashboard, db, notify, presets, runner, stats, stockout, tech, updates, weekplan
 from .scraper import Rules, test_shop
 
 log = logging.getLogger("web")
@@ -296,6 +296,14 @@ def shop_stock(req, q, sid):
     dead_days = int(q.get("dead", "30")) if q.get("dead", "30").isdigit() else 30
     return render("stock.html", req, **shop_ctx(shop, "stock", st=stats.stock_page(shop, dead_days),
                                                 watched=db.watch_ids(shop["id"])))
+
+
+@route("GET", r"/shop/(\d+)/stockouts")
+def shop_stockouts(req, q, sid):
+    shop = shop_or_404(sid)
+    period = period_of(q, "30")
+    return render("stockout.html", req, **shop_ctx(shop, "stockouts", period=period, b=stockout.report(shop, period),
+                                                   watched=db.watch_ids(shop["id"])))
 
 
 @route("GET", r"/shop/(\d+)/incoming")
@@ -588,6 +596,14 @@ def export(req, q, sid, kind):
                                     "Skończy się ok."],
              [(x["name"], x["code"], x["category"], x["stock"], x["avg"], x["days_left"], x["until"])
               for x in stats.days_of_supply(shop, limit=100000)])
+    if kind == "stockouts":
+        b = stockout.report(shop, period)
+        _csv(f"{slug}-braki-{period}", ["Produkt", "Kod", "Kategoria", "Brak teraz", "Brak od", "Dni bez towaru w okresie",
+                                        "Liczba braków", "Zwykle dziennie (szt.)", "Utracone szt. (szacunek)",
+                                        "Utracona wartość (szacunek)", "Dostawa", "Ilość w dostawie"],
+             [(r["name"], r["code"], r["category"], "tak" if r["open"] else "nie", r["since"], round(r["days"], 1), r["n"],
+               round(r["rate"], 2), round(r["units"], 1), round(r["value"], 2), r["next_date"], r["next_qty"])
+              for r in b["rows"]])
     if kind == "dead":
         dd = int(q.get("dead", "30")) if q.get("dead", "30").isdigit() else 30
         _csv(f"{slug}-bez-ruchu-{dd}", ["Produkt", "Kod", "Kategoria", "Stan", "Wartość", "Dni bez ruchu",

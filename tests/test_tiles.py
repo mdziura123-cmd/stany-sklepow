@@ -27,6 +27,7 @@ def test_every_tile_points_somewhere():
         "przegląd": web.shop_view(R, q, str(sid)), "sprzedaż": web.shop_sales(R, q, str(sid)),
         "dostawy": web.shop_deliveries(R, q, str(sid)), "tydzień": web.shop_week(R, {}, str(sid)),
         "w drodze": web.shop_incoming(R, {}, str(sid)), "magazyn": web.shop_stock(R, q, str(sid)),
+        "braki": web.shop_stockouts(R, q, str(sid)),
         "oferta": web.shop_offer(R, q, str(sid)), "bez ceny": web.shop_noprice(R, {}, str(sid)),
         "diagnostyka": web.shop_runs(R, {}, str(sid)), "produkt": web.product_view(R, {}, str(sid), str(pid)),
         "konkurencja": web.competition_view(R, {"period": "custom", "from": "2026-11-19", "to": "2026-11-24"}),

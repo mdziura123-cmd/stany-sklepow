@@ -54,6 +54,10 @@
   <div class="stat c5"><div class="s-ic">{{ icon('alert') }}</div>
     <div class="s-lab">Kończy się (≤ 14 dni)</div><div class="s-val">{{ ns.low|num }}</div>
     <div class="s-foot">{{ 'produktów przy obecnej sprzedaży' if ns.low else 'nic pilnego' }}</div></div>
+  <a class="stat c6" href="{{ dash.lost.href }}"><div class="s-ic">{{ icon('down') }}</div>
+    <div class="s-lab">Utracona sprzedaż ({{ dash.lost.days or 30 }} dni) ↗</div>
+    <div class="s-val">{% if dash.lost.enough %}ok. {{ dash.lost.value|money(0) }}{% else %}–{% endif %}</div>
+    <div class="s-foot">{% if dash.lost.enough %}szacunek · teraz bez towaru: <b>{{ dash.lost.now_n|num }}</b> prod.{% else %}po drugim dniu pobierania{% endif %}</div></a>
 </div>
 {% for name, note in dash.notes %}
 <p class="hint dash-note">{{ icon('alert') }}{{ name }}, {{ dash.day|short }}: {{ note }} – bez porównania.</p>
@@ -148,6 +152,7 @@
         <a href="/shop/{{ sid }}/deliveries">{{ icon('truck') }}Dostawy</a>
         <a href="/shop/{{ sid }}/week">{{ icon('calendar') }}Ten tydzień</a>
         <a href="/shop/{{ sid }}/stock">{{ icon('box') }}Magazyn</a>
+        <a href="/shop/{{ sid }}/stockouts">{{ icon('alert') }}Braki</a>
         <a href="/shop/{{ sid }}/incoming">{{ icon('clock') }}W drodze</a>
         <a href="/shop/{{ sid }}/watch">{{ icon('star') }}Obserwowane</a>
       </div>

@@ -6,7 +6,7 @@ nigdy nie porównujemy dnia dzisiejszego z pełnymi dniami.
 """
 from __future__ import annotations
 
-from . import config, db, stats
+from . import config, db, stats, stockout
 
 KEYS = ("value", "sold", "delivered")
 WEEKDAYS_FULL = ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"]
@@ -139,6 +139,7 @@ def build(shops: list[dict]) -> dict:
             found[k] += rows
 
     rows = list(per_shop.values())
+    out = {s["id"]: stockout.report(s, "30") for s in shops}
     with_day = [r for r in rows if r["day"]]
     with_today = [r for r in rows if r["today"]]
     wd = stats._d(day).weekday() if day else 0
@@ -172,5 +173,9 @@ def build(shops: list[dict]) -> dict:
         "week": week, "week_products": len(soon), "week_qty": sum(u["qty"] or 0 for u in soon),
         "week_value": sum(u["value"] for u in soon),
         "soon": sorted(soon, key=lambda u: -u["value"])[:6],
+        "lost": {"value": sum(o["value"] for o in out.values()), "now_n": sum(o["now_n"] for o in out.values()),
+                 "enough": any(o["enough"] for o in out.values()),
+                 "days": min(30, max((o["range"].tracked_days + 1 for o in out.values() if o["enough"]), default=0)),
+                 "href": f"/shop/{max(out, key=lambda k: out[k]['value'])}/stockouts" if out else ""},
         "late": sum(1 for u in upcoming if u["until"] < 0),
     }

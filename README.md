@@ -30,6 +30,10 @@ Dane są przybliżone (sprzedaż i dostawa z tego samego dnia się sumują), ale
   obserwowane, z zapowiedzią, wyprzedane i kończące się bestsellery, potem reszta po kolei.
 - **Magazyn** – na ile dni starczy towaru (ze średniej sprzedaży), martwy towar (bez ruchu 30/60/90 dni),
   wartość magazynu w czasie i wg kategorii.
+- **Braki** – produkty, które się sprzedawały i są (albo były) bez towaru, z szacunkiem utraconej sprzedaży:
+  zwykła sprzedaż dzienna z czasu, gdy były na stanie (do 60 dni przed brakiem), × czas między pierwszym a ostatnim
+  odczytem ze stanem 0, z wagami dni tygodnia. Szacunek wymaga 7 dni na stanie i 3 sprzedaży, a jednorazowe duże
+  zamówienia są przycinane. Liczone z całej historii, bez dodatkowych zapytań do sklepu.
 - **Ceny i oferta** – zmiany cen (także wg kategorii), nowe produkty, produkty, które zniknęły,
   wyprzedane do zera i te, które wróciły.
 - **Obserwowane** – własna lista produktów (gwiazdka) z progiem minimalnego stanu i alertami.

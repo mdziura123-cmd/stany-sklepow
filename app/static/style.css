@@ -661,3 +661,10 @@ tbody tr:nth-child(3) td.rank { background: radial-gradient(circle 12px at 50% 5
   .att-head, .att-row { padding-left: 14px; padding-right: 14px; }
   .d7 { grid-template-columns: 118px minmax(20px, 1fr) auto; gap: 8px; font-size: .82rem; }
 }
+
+/* utracona sprzedaż */
+.stat.c6 { --sc: #ef4444; --sg: linear-gradient(135deg, #b91c1c, #e11d48); }
+a.stat:hover { text-decoration: none; filter: brightness(1.07); }
+.only-m { display: none; }
+@media (min-width: 861px) { .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .only-m { display: block; } .out-m { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 5px; } }

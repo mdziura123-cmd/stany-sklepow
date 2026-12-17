@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, kpi, periods, empty, product_cell, csv, watch_btn, not_enough %}
+{% block title %}{{ shop.name }} · Braki{% endblock %}
+{% block content %}
+{% include "_shophead.html" %}
+<div class="toolbar">
+  {{ periods(period, '/shop/' ~ shop.id ~ '/stockouts', ('7','30','90','all')) }}
+  {% if b.enough %}<span class="range">{{ b.range.label }}</span>{% endif %}
+</div>
+{% if not b.enough %}{{ not_enough(b.range) }}{% else %}
+<div class="kpis">
+  {{ kpi('Utracona sprzedaż (szacunek)', 'ok. ' ~ b.value|money(0), foot=('%.0f'|format(b.share) ~ '% możliwej sprzedaży') if b.share is not none else '', target='#s-out') }}
+  {{ kpi('Teraz bez towaru', b.now_n|num, foot='produktów, które się sprzedawały', target='#s-out', rows='.now') }}
+  {{ kpi('Tracone teraz dziennie', 'ok. ' ~ b.now_daily|money(0), foot='średnio na dzień', target='#s-out', rows='.now') }}
+  {{ kpi('Bez terminu dostawy', b.no_date_n|num, foot='sklep nie podaje daty', target='#s-out', rows='.nodate') }}
+</div>
+
+<section id="s-out" class="card">
+  <div class="card-head">
+    <h2>{{ icon('alert') }} Wyprzedane i utracona sprzedaż</h2>
+    <div class="actions"><input type="search" placeholder="Filtruj…" data-filter="#t-out" style="width:180px;margin:0">{{ csv(shop, 'stockouts', period) }}</div>
+  </div>
+  <div class="card-body flush tbl-wrap tall">
+    {% if not b.rows %}{{ empty('Brak strat do pokazania', 'Żaden regularnie sprzedawany produkt nie był w tym okresie bez towaru.', 'check') }}{% else %}
+    <table id="t-out">
+      <thead><tr><th class="hide-m"></th><th>Produkt</th><th class="hide-m">Kod</th><th class="hide-m">Bez towaru</th><th class="r hide-m">Zwykle / dzień</th>
+        <th class="r">Utracono ok.</th><th class="hide-m">Dostawa</th></tr></thead>
+      <tbody>
+      {% for r in b.rows[:500] %}
+        {% set when -%}
+          {% if r.open %}<span class="pill bad">brak od {{ r.since|short }}</span>{% elif r.gone %}<span class="pill">wycofany z oferty</span>{% else %}<span class="pill ok">wrócił</span>{% endif %}
+          {%- if r.n > 1 %} <span class="pill warn">{{ r.n }}× w okresie</span>{% endif %}
+        {%- endset %}
+        {% set deliv -%}
+          {% if r.next_date %}{{ r.next_date|short }}{% if r.next_qty %} · {{ r.next_qty|num }} szt.{% endif %}{% if r.late %} <span class="minus">po terminie</span>{% endif %}
+          {%- elif r.open and r.on_request %}na zapytanie{% elif r.open %}bez terminu{% endif %}
+        {%- endset %}
+        <tr class="{{ 'now' if r.open }} {{ 'nodate' if r.open and not r.next_date }}">
+          <td class="hide-m" style="width:30px">{{ watch_btn(shop, r.id, r.id in watched) }}</td>
+          <td>{{ product_cell(shop, r) }}<div class="only-m out-m">{{ when }}{% if deliv %}<span class="small muted">dostawa: {{ deliv }}</span>{% endif %}</div></td>
+          <td class="code-col hide-m">{{ r.code or "–" }}</td>
+          <td class="hide-m">{{ when }}<div class="meta">łącznie {{ r.days|days }}</div></td>
+          <td class="r hide-m">{{ ('%.1f'|format(r.rate))|replace('.', ',') }} szt.</td>
+          <td class="r"><b>{{ r.value|money(0) }}</b><div class="meta">{{ r.units|round|int }} szt.</div></td>
+          <td class="nowrap hide-m">{{ deliv or '–' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+  <p class="hint" style="padding:8px 18px 14px">
+    {% if b.rows|length > 500 %}Widać 500 z {{ b.rows|length|num }} produktów, wszystkie są w CSV. {% endif -%}
+    To szacunek: zwykła sprzedaż produktu, gdy był na stanie (do 60 dni przed brakiem), razy czas bez towaru, z uwzględnieniem dni tygodnia.
+    Część klientów mogła kupić zamiennik albo zamówić towar mimo braku, więc prawdziwa strata może być mniejsza. Jednorazowe duże zamówienia nie zawyżają wyniku.
+    {% if b.unknown %}Bez szacunku: {{ b.unknown|num }} wyprzedanych produktów (mniej niż 7 dni na stanie lub 3 sprzedaże).{% endif %}</p>
+</section>
+{% endif %}
+{% endblock %}
