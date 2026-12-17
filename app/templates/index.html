@@ -68,6 +68,20 @@
     <div class="s-val">{% if dash.lost.enough %}ok. {{ dash.lost.value|money(0) }}{% else %}–{% endif %}</div>
     <div class="s-foot">{% if dash.lost.enough %}szacunek · teraz bez towaru: <b>{{ dash.lost.now_n|num }}</b> prod.{% else %}po drugim dniu pobierania{% endif %}</div>
   {% endcall %}
+  <a class="stat c7 wide" href="/shop/{{ shops[0].shop.id }}/sales" data-tile="month" aria-haspopup="dialog">
+    <span class="s-go" aria-hidden="true">⤢</span>
+    <div class="s-text">
+      <div class="s-ic">{{ icon('calendar') }}</div>
+      <div class="s-lab">{{ 'Prognoza na ' ~ fc.month if fc else 'Prognoza miesiąca' }}</div>
+      {% if fc %}
+      <div class="s-val">ok. {{ fc.total_r|money(0) }}</div>
+      <div class="s-foot">do tej pory <b>{{ fc.actual|money(0) }}</b> · {{ 'został 1 dzień' if fc.left == 1 else ('zostało ' ~ fc.left ~ ' dni' if fc.left else 'miesiąc zamknięty') }}
+        {%- if fc.vs_prev is not none %} · {{ fc.vs_prev|pct }} niż {{ fc.prev_month }}{% elif fc.vs_workday is not none %} · dzień roboczy {{ fc.vs_workday|pct }} niż w poprzednim miesiącu{% endif %}</div>
+      {% else %}<div class="s-val">–</div><div class="s-foot">po tygodniu pełnych odczytów</div>{% endif %}
+    </div>
+    {% if fc %}<div class="s-side">{{ charts.mini_bars(fc.bars, width=310, height=60, last=fc.last_done) }}
+      <div class="s-prog" role="img" aria-label="{{ '%.0f'|format(fc.share) }}% prognozy"><i style="width:{{ '%.1f'|format(fc.share) }}%"></i></div></div>{% endif %}
+  </a>
 </div>
 <dialog id="tile-dialog" class="wdialog">
   <div class="wd-head"><h3 id="tl-title"></h3>

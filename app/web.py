@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import auth, backup, charts, competition, config, dashboard, db, notify, presets, runner, stats, stockout, tech, tiles, updates, weekplan
+from . import auth, backup, charts, competition, config, dashboard, db, forecast, notify, presets, runner, stats, stockout, tech, tiles, updates, weekplan
 from .scraper import Rules, test_shop
 
 log = logging.getLogger("web")
@@ -176,8 +176,12 @@ def index(req, q):
         shops.append({"shop": s, "last": db.last_run(s["id"]), "ov": ov, "counts": db.counts(s["id"]),
                       # dzisiejszy dzień trwa – na wykresie wyglądałby jak spadek
                       "spark_sold": [d["value"] for d in daily if d["day"] < config.today()]})
-    return render("index.html", req, shops=shops, dash=dashboard.build(all_shops), section="home",
-                  minis={k: tiles.mini(all_shops, k) for k in tiles.TILES} if all_shops else {})
+    fc = forecast.build(all_shops)
+    if fc:
+        fc |= {"total_r": forecast.rough(fc["total"]), "bars": [p["value"] for p in fc["points"]],
+               "last_done": max((i for i, p in enumerate(fc["points"]) if p["kind"] == "done"), default=-1)}
+    return render("index.html", req, shops=shops, fc=fc, dash=dashboard.build(all_shops), section="home",
+                  minis={k: tiles.mini(all_shops, k) for k in tiles.TILES if k != "month"} if all_shops else {})
 
 
 @route("GET", r"/tile/(\w+)")

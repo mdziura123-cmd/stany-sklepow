@@ -84,12 +84,12 @@ def dashboard_low(shops):
 def test_fragments(shops):
     home = web.index(R, {})
     assert re.findall(r'data-tile="(\w+)"', home) == list(tiles.TILES)
-    assert home.count('<svg class="mini"') == 5 and 'id="tile-dialog"' in home
+    assert home.count('<svg class="mini"') == 6 and 'id="tile-dialog"' in home
     for key in tiles.TILES:
         for d in ("7", "30", "90", "x"):
             html = web.tile_view(R, {"days": d, "w": "340"}, key)
             assert 'class="chart pick" viewBox="0 0 340' in html and "att-row" in html
-            assert ("data-tile-days" in html) == (key != "low")
+            assert ("data-tile-days" in html) == (key not in ("low", "month"))
         assert "<html" not in html
     part = web.tile_view(R, {"list": "1", "sel": day(-1)}, "value")
     assert "tego dnia" in part and "<svg class=\"chart" not in part and "Ala" in part

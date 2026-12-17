@@ -16,6 +16,8 @@ Dane są przybliżone (sprzedaż i dostawa z tego samego dnia się sumują), ale
   przesunięte dostawy, duże zamówienia) i zapowiedziane dostawy na 7 dni.
   Kafelki mają mini-wykres, a po dotknięciu otwierają okienko: wykres 7/30/90 dni, wybór dnia palcem lub strzałkami
   i lista produktów z tego dnia (w „Kończy się”: za ile dni zabraknie towaru).
+  **Prognoza miesiąca:** sprzedaż od 1. dnia miesiąca + średnia z ostatnich 4 takich samych dni tygodnia dla każdego
+  pozostałego dnia (polskie święta jak niedziele), z prawdopodobnym przedziałem i porównaniem z poprzednim miesiącem.
 - **Przegląd** – wartość sprzedaży, sprzedane sztuki, dostawy i wartość magazynu z porównaniem
   do poprzedniego okresu, wykres dzień po dniu, produkty, które się kończą, duże zamówienia.
 - **Pora dnia** – przy kilku pobraniach dziennie (domyślnie 5:00, 16:00, 22:00): sprzedaż na godzinę

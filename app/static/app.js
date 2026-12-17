@@ -286,7 +286,7 @@
     const h = hits();
     if (!h.length) return;
     const i = h.findIndex((e) => e.dataset.key === sel);
-    const full = h.length - (body.querySelector(".pbar.partial") ? 2 : 1);   // zaczynamy od ostatniego pełnego dnia
+    const full = Math.max(0, h.map((e) => "full" in e.dataset).lastIndexOf(true));   // zaczynamy od ostatniego pełnego dnia
     const next = i < 0 ? (n < 0 ? full : 0) : Math.min(h.length - 1, Math.max(0, i + n));
     select(h[next], 200);
   };

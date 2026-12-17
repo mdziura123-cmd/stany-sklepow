@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from . import config, db, stats, stockout
+from . import config, db, forecast, stats, stockout
 from .dashboard import WEEKDAYS_FULL, last_hours
 
 PERIODS = (7, 30, 90)
@@ -21,6 +21,7 @@ TILES = {
     "stock": {"title": "Wartość magazynu", "money": True, "var": "--series-1", "page": "stock", "list": "Najwięcej pieniędzy w towarze"},
     "low": {"title": "Kończy się (≤ 14 dni)", "money": False, "var": "--series-2", "page": "stock", "list": "Skończą się najszybciej"},
     "lost": {"title": "Utracona sprzedaż (szacunek)", "money": True, "var": "--series-1", "page": "stockouts", "list": "Największe straty"},
+    "month": {"title": "Prognoza miesiąca", "money": True, "var": "--series-1", "page": "sales", "list": "Najlepiej sprzedające się w tym miesiącu"},
 }
 
 
@@ -98,6 +99,11 @@ def points(shops: list[dict], key: str, days: int = 30, with_today=True) -> list
         return [{"key": str(i), "label": str(i), "value": v, "partial": False,
                  "title": "skończy się w ciągu doby" if i == 0 else f"skończy się za {i} {'dzień' if i == 1 else 'dni'}"}
                 for i, v in enumerate(n)]
+    if key == "month":
+        f = forecast.build(shops)
+        return [{"key": p["day"], "label": f"{p['day'][8:10]}.{p['day'][5:7]}", "title": day_title(p["day"]), "value": p["value"],
+                 "partial": False, "forecast": p["kind"] in ("today", "future"), "actual": p["actual"], "kind": p["kind"]}
+                for p in f["points"]] if f else []
     span = _span(shops, days, with_today, key)
     if not span:
         return []
@@ -141,18 +147,22 @@ def rows(shops: list[dict], key: str, days: int = 30, sel: str | None = None) ->
                             "sub": f"zostało {fmt(x['stock'], False)}, schodzi ok. "
                                    + f"{x['avg']:.1f}".replace(".", ",") + " dziennie"})
         return out if sel is None else sorted(out, key=lambda r: -r["sort"])
-    span = _span(shops, days, key=key)
+    if key == "month":
+        span = [d for d in forecast.month_days(stats._d(config.today())) if d <= config.today()]
+    else:
+        span = _span(shops, days, key=key)
     if not span:
         return []
     lo, hi = (sel, sel) if sel else (span[0], span[-1])
     for s in shops:
         sid = s["id"]
         base = {"shop_id": sid, "shop": s["name"]}
-        if key in ("value", "sold"):
+        if key in ("value", "sold", "month"):
+            by = "sold" if key == "sold" else "value"
             for p in stats.top_products(stats.changes(sid, lo, hi), limit=None):
-                other = fmt(p["sold"], False) if key == "value" else fmt(p["value"], True)
-                out.append(base | {"id": p["id"], "name": p["name"], "code": p["code"], "sort": p[key],
-                                   "val": fmt(p[key], money), "sub": other})
+                other = fmt(p["sold"], False) if by == "value" else fmt(p["value"], True)
+                out.append(base | {"id": p["id"], "name": p["name"], "code": p["code"], "sort": p[by],
+                                   "val": fmt(p[by], money), "sub": other})
         elif key == "delivered":
             q: dict[int, list] = {}
             for r in stats.changes(sid, lo, hi):
@@ -196,14 +206,55 @@ def rows(shops: list[dict], key: str, days: int = 30, sel: str | None = None) ->
 
 LIST_DAY = {"value": "Najlepiej sprzedające się tego dnia", "sold": "Najwięcej sztuk tego dnia",
             "delivered": "Dostawy tego dnia", "stock": "Co zmieniło wartość tego dnia",
-            "low": "Skończą się w tym czasie", "lost": "Największe straty tego dnia"}
+            "low": "Skończą się w tym czasie", "month": "Najlepiej sprzedające się tego dnia", "lost": "Największe straty tego dnia"}
 
 
 def listing(shops, key, days, sel=None) -> dict:
+    if key == "month" and sel and sel > config.today():
+        return {"title": "Prognoza dnia", "rows": [], "n": 0, "msg": forecast.day_note(sel)}
     all_rows = rows(shops, key, days, sel)
     return {"title": LIST_DAY[key] if sel else TILES[key]["list"], "rows": all_rows[:TOP],
             # lista magazynu dla okresu jest z góry skrócona, więc nie podajemy liczby
             "n": None if key == "stock" and not sel else len(all_rows)}
+
+
+def _pct(v: float) -> str:
+    return f"{v:+.0f}%".replace("-", "−")
+
+
+def _between(a: float, b: float) -> str:
+    if b >= 1_000_000:
+        return f"{a / 1e6:.2f} – {b / 1e6:.2f} mln zł".replace(".", ",")
+    return f"{fmt(a, True)[:-3]} – {fmt(b, True)}"
+
+
+def _month_facts(f: dict) -> list[tuple]:
+    r = forecast.rough
+    out = [("Prognoza", "ok. " + fmt(r(f["total"]), True)), ("Prawdopodobnie", _between(r(f["low"]), r(f["high"]))),
+           ("Do tej pory", f"{fmt(f['actual'], True)} ({f['share']:.0f}%)")]
+    if f["prev_total"]:
+        out.append((f["prev_month"].capitalize(), fmt(f["prev_total"], True)
+                    + (f" (prognoza {_pct(f['vs_prev'])})" if f["vs_prev"] is not None else "")))
+    if f["workday"]:
+        out.append(("Średnio w dniu roboczym", fmt(f["workday"], True)))
+        if f["workday_prev"]:
+            out.append((f"Dzień roboczy, {f['prev_month']}", fmt(f["workday_prev"], True)
+                        + (f" (teraz {_pct(f['vs_workday'])})" if f["vs_workday"] is not None else "")))
+    return out
+
+
+def _month_note(f: dict) -> str:
+    out = ["Prognoza dnia to średnia z ostatnich 4 takich samych dni tygodnia, a święta liczymy jak niedziele."]
+    if f["xmas"]:
+        out.append("Między świętami a Nowym Rokiem sprzedaż bywa niższa, a aplikacja nie ma jeszcze takich danych, więc wynik może być zawyżony.")
+    first = f"{f['first'][8:10]}.{f['first'][5:7]}"
+    if f["partial_month"]:
+        out.append(f"Śledzenie zaczęło się {first}, więc miesiąc jest niepełny.")
+    elif f["prev_total"] is None:
+        out.append(f"{f['prev_month'].capitalize()} był śledzony dopiero od {first}, dlatego porównujemy średni dzień roboczy, a nie sumę.")
+    if f["missing"]:
+        out.append("Bez prognozy (za krótka historia): " + ", ".join(f["missing"]) + ".")
+    return " ".join(out)
 
 
 def detail(shops: list[dict], key: str, days: int) -> dict:
@@ -211,12 +262,15 @@ def detail(shops: list[dict], key: str, days: int) -> dict:
     pts = points(shops, key, days)
     full = [p for p in pts if not p["partial"]]
     partial = next((p for p in pts if p["partial"]), None)
-    facts, note = [], ""
+    facts, note, more = [], "", ""
     if key == "low" and pts:
         n = [p["value"] for p in pts]
         facts = [("Razem", f"{sum(n)} prod."), ("W ciągu 3 dni", f"{sum(n[:4])} prod."),
                  ("W ciągu 7 dni", f"{sum(n[:8])} prod.")]
         note = "Słupki pokazują, za ile dni skończy się towar przy obecnej sprzedaży."
+    elif key == "month" and pts:
+        f = forecast.build(shops)
+        facts, note, more = _month_facts(f), "Jasne słupki to prognoza.", _month_note(f)
     elif key == "stock" and pts:
         v = [p["value"] for p in pts]
         ch = stats._change(v[-1], v[0])
@@ -238,6 +292,12 @@ def detail(shops: list[dict], key: str, days: int) -> dict:
                                                       else "Nie wchodzi do sumy ani średniej.")
     for p in pts:
         p["text"] = f"{p['value']} prod." if key == "low" else fmt(p["value"], t["money"])
+        if p.get("kind") == "today":
+            p["text"] = f"{fmt(p['actual'], True)} do tej pory, prognoza ok. {fmt(forecast.rough(p['value']), True)}"
+        elif p.get("forecast"):
+            p["text"] = f"prognoza ok. {fmt(forecast.rough(p['value']), True)}"
+        elif p.get("kind") == "before":
+            p["text"] = "przed początkiem śledzenia"
         if p["partial"]:
             p["text"] += " (do tej pory)"
-    return t | {"key": key, "days": days, "points": pts, "facts": facts, "note": note}
+    return t | {"key": key, "days": days, "points": pts, "facts": facts, "note": note, "more": more}

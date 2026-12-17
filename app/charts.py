@@ -175,15 +175,15 @@ def step_chart(days: list[str], values: list[float], var="--series-1", height=20
     return line_chart(days, [{"name": "Stan", "var": var, "values": values}], height=height, area=True, unit=unit)
 
 
-def mini_bars(values: list[float], width=140, height=34):
-    """Słupki na kafelku: ostatni najjaśniejszy. Kolor bierze z tekstu kafelka."""
+def mini_bars(values: list[float], width=140, height=34, last: int | None = None):
+    """Słupki na kafelku: wyróżniony ostatni (albo wszystkie do indeksu last). Kolor bierze z tekstu kafelka."""
     if len(values) < 2 or not max(values):
         return Markup("")
     slot = width / len(values)
     mx = max(values)
     bars = "".join(
         f'<rect x="{slot * i + slot * .16:.1f}" y="{height - h:.1f}" width="{slot * .68:.1f}" height="{h:.1f}" rx="1.5"'
-        + (' class="last"/>' if i == len(values) - 1 else "/>")
+        + (' class="last"/>' if (i == len(values) - 1 if last is None else i <= last) else "/>")
         for i, h in enumerate(max(1.5, (v or 0) / mx * height) for v in values))
     return Markup(f'<svg class="mini" viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">{bars}</svg>')
 
@@ -232,11 +232,16 @@ def pick_chart(points: list[dict], var="--series-1", width=720, height=230, line
             parts.append(f'<circle class="pt" data-key="{escape(p["key"])}" style="fill:var({var})" cx="{cx[i]:.1f}" cy="{y(v):.1f}" r="4.5"/>')
         elif v > 0:
             h = max(1.5, T + ph - y(v))
-            parts.append(f'<rect class="pbar{" partial" if p.get("partial") else ""}" data-key="{escape(p["key"])}" style="fill:var({var})" '
+            kind = " partial" if p.get("partial") else " fc" if p.get("forecast") else ""
+            parts.append(f'<rect class="pbar{kind}" data-key="{escape(p["key"])}" style="fill:var({var})" '
                          f'x="{cx[i] - bw / 2:.1f}" y="{T + ph - h:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="{min(3, bw / 3):.1f}"/>')
+            if p.get("forecast") and p.get("actual"):   # dziś: część już sprzedana na tle prognozy
+                h = max(1.5, T + ph - y(p["actual"]))
+                parts.append(f'<rect class="pbar" data-key="{escape(p["key"])}" style="fill:var({var})" x="{cx[i] - bw / 2:.1f}" '
+                             f'y="{T + ph - h:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="{min(3, bw / 3):.1f}"/>')
         if (n - 1 - i) % every == 0:
             parts.append(f'<text class="axis" x="{min(cx[i], width - 16):.1f}" y="{height - 7}" text-anchor="middle">{escape(p["label"])}</text>')
-        parts.append(f'<rect class="phit" x="{L + slot * i:.1f}" y="0" width="{slot:.2f}" height="{height}" data-key="{escape(p["key"])}" '
+        parts.append(f'<rect class="phit" x="{L + slot * i:.1f}" y="0" width="{slot:.2f}" height="{height}" data-key="{escape(p["key"])}"{"" if p.get("partial") or p.get("forecast") else " data-full"} '
                      f'data-title="{escape(p["title"])}" data-text="{escape(p["text"])}"/>')
     parts.append("</svg>")
     return Markup("".join(parts))

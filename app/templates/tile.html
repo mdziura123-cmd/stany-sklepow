@@ -1,12 +1,12 @@
 {% from "_ui.html" import icon %}
 <div class="tl" data-tile-key="{{ t.key }}" data-days="{{ t.days }}" data-title="{{ t.title }}">
-  {% if t.key != 'low' %}
+  {% if t.key not in ('low', 'month') %}
   <div class="seg tl-seg" role="group" aria-label="Okres">{% for n in (7, 30, 90) %}<button type="button" data-tile-days="{{ n }}" class="{{ 'on' if n == t.days }}">{{ n }} dni</button>{% endfor %}</div>
   {% endif %}
   {% if t.points %}
   <div class="tl-read">
     <button type="button" class="btn ghost small" data-tile-step="-1" aria-label="Wcześniejszy">‹</button>
-    {% set hint = t.facts[0][0] ~ (' · dotknij słupka' if t.key == 'low' else ' · dotknij wykresu') %}
+    {% set hint = t.facts[0][0] ~ (' · dotknij słupka' if t.key in ('low', 'month') else ' · dotknij wykresu') %}
     <div class="tl-now" aria-live="polite"><span data-tl-title="{{ hint }}">{{ hint }}</span><b data-tl-text="{{ t.facts[0][1] }}">{{ t.facts[0][1] }}</b></div>
     <button type="button" class="btn ghost small" data-tile-step="1" aria-label="Następny">›</button>
   </div>
@@ -15,6 +15,7 @@
   <div class="tl-facts">{% for a, b in t.facts %}<div><span>{{ a }}</span><b>{{ b }}</b></div>{% endfor %}</div>
   <div class="tl-clear" hidden><button type="button" class="btn ghost small" data-tile-clear>{{ icon('x') }}Pokaż cały okres</button></div>
   <div class="tl-list">{% include "tile_list.html" %}</div>
-  {% else %}<p class="muted tl-empty">{{ 'Żaden sprzedawany produkt nie skończy się w ciągu 14 dni.' if t.key == 'low' else 'Wykres pojawi się po drugim dniu pobierania.' }}</p>{% endif %}
+  {% if t.more %}<p class="hint tl-note" style="padding-top:10px">{{ t.more }}</p>{% endif %}
+  {% else %}<p class="muted tl-empty">{{ 'Żaden sprzedawany produkt nie skończy się w ciągu 14 dni.' if t.key == 'low' else 'Prognoza pojawi się po tygodniu pełnych odczytów.' if t.key == 'month' else 'Wykres pojawi się po drugim dniu pobierania.' }}</p>{% endif %}
   <div class="tl-more">{% for s in shops %}<a class="btn ghost small" href="/shop/{{ s.id }}/{{ t.page }}">{{ s.name ~ ': ' if many }}pełna zakładka →</a>{% endfor %}</div>
 </div>

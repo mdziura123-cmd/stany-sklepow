@@ -4,5 +4,5 @@
   <span class="att-main"><b>{{ r.name }}</b><span class="meta">{{ r.sub }}{% if r.code %} · {{ r.code }}{% endif %}{% if many %} · {{ r.shop }}{% endif %}</span></span>
   <span class="att-val">{{ r.val }}</span>
 </a>
-{% else %}<p class="muted tl-empty">Brak pozycji.</p>
+{% else %}<p class="muted tl-empty">{{ l.msg or "Brak pozycji." }}</p>
 {% endfor %}
