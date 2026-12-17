@@ -173,3 +173,70 @@ def step_chart(days: list[str], values: list[float], var="--series-1", height=20
     if len(days) < 2:
         return Markup('<div class="chart-empty">Za mało odczytów do wykresu</div>')
     return line_chart(days, [{"name": "Stan", "var": var, "values": values}], height=height, area=True, unit=unit)
+
+
+def mini_bars(values: list[float], width=140, height=34):
+    """Słupki na kafelku: ostatni najjaśniejszy. Kolor bierze z tekstu kafelka."""
+    if len(values) < 2 or not max(values):
+        return Markup("")
+    slot = width / len(values)
+    mx = max(values)
+    bars = "".join(
+        f'<rect x="{slot * i + slot * .16:.1f}" y="{height - h:.1f}" width="{slot * .68:.1f}" height="{h:.1f}" rx="1.5"'
+        + (' class="last"/>' if i == len(values) - 1 else "/>")
+        for i, h in enumerate(max(1.5, (v or 0) / mx * height) for v in values))
+    return Markup(f'<svg class="mini" viewBox="0 0 {width} {height}" preserveAspectRatio="none" aria-hidden="true">{bars}</svg>')
+
+
+def pick_chart(points: list[dict], var="--series-1", width=720, height=230, line=False):
+    """Wykres do wybierania punktu (kafelki Pulpitu). Rysowany w szerokości okienka, żeby opisy były czytelne na telefonie.
+
+    points: [{"key", "label", "title", "value", "text", "partial"}]; line=True → linia, oś od najniższej wartości."""
+    if len(points) < 2:
+        return Markup('<div class="chart-empty">Za mało danych do wykresu</div>')
+    vals = [p["value"] or 0 for p in points]
+    lo, mx, yt = 0.0, *ticks(max(vals))
+    if line:
+        rng = (max(vals) - min(vals)) or max(vals) or 1
+        step = ticks(rng)[1][1]
+        lo = math.floor(min(vals) / step) * step
+        n = max(1, math.ceil((max(vals) - lo) / step - 1e-9))
+        mx, yt = lo + n * step, [lo + k * step for k in range(n + 1)]
+
+    def lab(v):
+        if line and mx >= 1_000_000:   # mała zmiana dużej kwoty: tyle miejsc, żeby linie się różniły
+            dec = max(1, min(3, math.ceil(-math.log10(step / 1_000_000)))) if step < 1_000_000 else 0
+            return f"{v / 1_000_000:.{dec}f}".replace(".", ",") + " mln"
+        return num(v)
+
+    L = max(34, 9 + int(6.3 * max(len(lab(v)) for v in yt)))
+    R, T, B = 8, 12, 26
+    pw, ph = width - L - R, height - T - B
+    n = len(points)
+    slot = pw / n
+    y = lambda v: T + ph - (v - lo) / (mx - lo) * ph
+    parts = [f'<svg class="chart pick" viewBox="0 0 {width} {height}" data-top="{T}" data-bottom="{T + ph}">']
+    for v in yt:
+        parts.append(f'<line class="grid" x1="{L}" x2="{width - R}" y1="{y(v):.1f}" y2="{y(v):.1f}"/>'
+                     f'<text class="axis" x="{L - 7}" y="{y(v) + 4:.1f}" text-anchor="end">{escape(lab(v))}</text>')
+    every = max(1, math.ceil(n / max(2, int(pw / 46))))
+    cx = [L + slot * (i + .5) for i in range(n)]
+    if line:
+        pts = " ".join(f"{x:.1f},{y(v):.1f}" for x, v in zip(cx, vals))
+        gid, defs = _grad(var, .34)
+        parts.append(f'{defs}<polygon class="area" style="fill:url(#{gid})" points="{cx[0]:.1f},{T + ph} {pts} {cx[-1]:.1f},{T + ph}"/>'
+                     f'<polyline class="line" style="stroke:var({var})" points="{pts}"/>')
+    bw = min(44, slot * .68)
+    for i, (p, v) in enumerate(zip(points, vals)):
+        if line:
+            parts.append(f'<circle class="pt" data-key="{escape(p["key"])}" style="fill:var({var})" cx="{cx[i]:.1f}" cy="{y(v):.1f}" r="4.5"/>')
+        elif v > 0:
+            h = max(1.5, T + ph - y(v))
+            parts.append(f'<rect class="pbar{" partial" if p.get("partial") else ""}" data-key="{escape(p["key"])}" style="fill:var({var})" '
+                         f'x="{cx[i] - bw / 2:.1f}" y="{T + ph - h:.1f}" width="{bw:.1f}" height="{h:.1f}" rx="{min(3, bw / 3):.1f}"/>')
+        if (n - 1 - i) % every == 0:
+            parts.append(f'<text class="axis" x="{min(cx[i], width - 16):.1f}" y="{height - 7}" text-anchor="middle">{escape(p["label"])}</text>')
+        parts.append(f'<rect class="phit" x="{L + slot * i:.1f}" y="0" width="{slot:.2f}" height="{height}" data-key="{escape(p["key"])}" '
+                     f'data-title="{escape(p["title"])}" data-text="{escape(p["text"])}"/>')
+    parts.append("</svg>")
+    return Markup("".join(parts))

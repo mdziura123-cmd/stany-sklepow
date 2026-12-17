@@ -14,7 +14,7 @@ from urllib.parse import parse_qs, quote, urlencode, urlparse
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from . import auth, backup, charts, competition, config, dashboard, db, notify, presets, runner, stats, stockout, tech, updates, weekplan
+from . import auth, backup, charts, competition, config, dashboard, db, notify, presets, runner, stats, stockout, tech, tiles, updates, weekplan
 from .scraper import Rules, test_shop
 
 log = logging.getLogger("web")
@@ -176,7 +176,28 @@ def index(req, q):
         shops.append({"shop": s, "last": db.last_run(s["id"]), "ov": ov, "counts": db.counts(s["id"]),
                       # dzisiejszy dzień trwa – na wykresie wyglądałby jak spadek
                       "spark_sold": [d["value"] for d in daily if d["day"] < config.today()]})
-    return render("index.html", req, shops=shops, dash=dashboard.build(all_shops), section="home")
+    return render("index.html", req, shops=shops, dash=dashboard.build(all_shops), section="home",
+                  minis={k: tiles.mini(all_shops, k) for k in tiles.TILES} if all_shops else {})
+
+
+@route("GET", r"/tile/(\w+)")
+def tile_view(req, q, key):
+    """Fragment strony do okienka kafelka: cały wykres albo (sel=…) sama lista produktów."""
+    if key not in tiles.TILES:
+        raise NotFound()
+    shops = db.list_shops()
+    days = int(q["days"]) if q.get("days") in ("7", "30", "90") else 30
+    sel = q.get("sel") or None
+    if sel and not re.fullmatch(r"\d{4}-\d{2}-\d{2}|\d{1,2}", sel):
+        raise NotFound()
+    if sel and (key == "low") != (len(sel) < 3):
+        raise NotFound()
+    if q.get("list") == "1":
+        return render("tile_list.html", req, l=tiles.listing(shops, key, days, sel), many=len(shops) > 1)
+    width = min(1000, max(260, int(q["w"]))) if (q.get("w") or "").isdigit() else 720
+    t = tiles.detail(shops, key, days)
+    return render("tile.html", req, t=t, shops=shops, many=len(shops) > 1, l=tiles.listing(shops, key, days),
+                  chart=charts.pick_chart(t["points"], t["var"], width, 210 if width < 500 else 240, line=key == "stock"))
 
 
 @route("GET", "/shop/new")

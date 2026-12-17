@@ -1,0 +1,8 @@
+<div class="att-head"><span>{{ l.title }}</span>{% if l.n and l.n > l.rows|length %}<span class="muted">{{ l.rows|length }} z {{ l.n|num }}</span>{% endif %}</div>
+{% for r in l.rows %}
+<a class="att-row" href="/shop/{{ r.shop_id }}/product/{{ r.id }}">
+  <span class="att-main"><b>{{ r.name }}</b><span class="meta">{{ r.sub }}{% if r.code %} · {{ r.code }}{% endif %}{% if many %} · {{ r.shop }}{% endif %}</span></span>
+  <span class="att-val">{{ r.val }}</span>
+</a>
+{% else %}<p class="muted tl-empty">Brak pozycji.</p>
+{% endfor %}

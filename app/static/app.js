@@ -220,3 +220,106 @@
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
   window.addEventListener("pageshow", (e) => { if (e.persisted) check(); });   // powrót przyciskiem „Wstecz”
 })();
+
+// ---------------------------------------------------------------- kafelki Pulpitu: wykres i lista w okienku
+(() => {
+  const dlg = document.getElementById("tile-dialog");
+  if (!dlg || !dlg.showModal) return;          // bez okienek kafelek działa jak zwykły link
+  const body = document.getElementById("tl-body"), title = document.getElementById("tl-title");
+  let key = null, days = 30, sel = null, req = 0, timer = null;
+
+  const get = async (params) => {
+    const r = await fetch(`/tile/${key}?` + new URLSearchParams(params), {cache: "no-store"});
+    if (r.redirected) { location.reload(); throw new Error("login"); }   // wygasła sesja
+    if (!r.ok) throw new Error(r.status);
+    return r.text();
+  };
+  const fail = (box) => { box.innerHTML = '<p class="muted tl-empty">Nie udało się wczytać danych. Spróbuj ponownie.</p>'; };
+
+  const load = async () => {
+    const my = ++req;
+    clearTimeout(timer);
+    sel = null;
+    body.classList.add("loading");
+    try {
+      const html = await get({days, w: Math.round(body.clientWidth - 28)});
+      if (my !== req) return;
+      body.innerHTML = html;
+    } catch (_) { if (my === req) fail(body); }
+    if (my === req) body.classList.remove("loading");
+  };
+  const loadList = async () => {
+    const my = ++req, box = body.querySelector(".tl-list");
+    if (!box) return;
+    box.classList.add("loading");
+    try {
+      const html = await get(sel === null ? {days, list: 1} : {days, list: 1, sel});
+      if (my === req) box.innerHTML = html;
+    } catch (_) { if (my === req) fail(box); }
+    if (my === req) box.classList.remove("loading");
+  };
+  const hits = () => [...body.querySelectorAll(".phit")];
+  const select = (hit, wait) => {
+    if (!hit || hit.dataset.key === sel) return;
+    sel = hit.dataset.key;
+    body.querySelector("[data-tl-title]").textContent = hit.dataset.title;
+    body.querySelector("[data-tl-text]").textContent = hit.dataset.text;
+    body.querySelector(".chart.pick").classList.add("has-sel");
+    body.querySelectorAll(".pbar, .pt, .phit").forEach((e) => e.classList.toggle("sel", e.dataset.key === sel));
+    body.querySelector(".tl-clear").hidden = false;
+    req++;                                       // starsza odpowiedź nie może nadpisać nowszego wyboru
+    clearTimeout(timer);
+    timer = setTimeout(loadList, wait);
+  };
+  const clear = () => {
+    sel = null;
+    clearTimeout(timer);
+    const a = body.querySelector("[data-tl-title]"), b = body.querySelector("[data-tl-text]");
+    a.textContent = a.dataset.tlTitle;
+    b.textContent = b.dataset.tlText;
+    body.querySelector(".chart.pick").classList.remove("has-sel");
+    body.querySelectorAll(".sel").forEach((e) => e.classList.remove("sel"));
+    body.querySelector(".tl-clear").hidden = true;
+    loadList();
+  };
+  const step = (n) => {
+    const h = hits();
+    if (!h.length) return;
+    const i = h.findIndex((e) => e.dataset.key === sel);
+    const full = h.length - (body.querySelector(".pbar.partial") ? 2 : 1);   // zaczynamy od ostatniego pełnego dnia
+    const next = i < 0 ? (n < 0 ? full : 0) : Math.min(h.length - 1, Math.max(0, i + n));
+    select(h[next], 200);
+  };
+
+  document.querySelectorAll("a.stat[data-tile]").forEach((a) => a.addEventListener("click", (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    key = a.dataset.tile;
+    title.textContent = a.querySelector(".s-lab").textContent.trim().replace(/ (wczoraj|ostatni pełny dzień)$/, "").replace(/ \(\d+ dni\)$/, " (szacunek)");
+    body.innerHTML = '<p class="muted tl-empty">Wczytuję…</p>';
+    dlg.showModal();
+    load();
+  }));
+  body.addEventListener("click", (e) => {
+    const d = e.target.closest("[data-tile-days]"), s = e.target.closest("[data-tile-step]");
+    if (d) { days = +d.dataset.tileDays; load(); }
+    else if (s) step(+s.dataset.tileStep);
+    else if (e.target.closest("[data-tile-clear]")) clear();
+    else if (e.target.closest(".phit")) select(e.target.closest(".phit"), 0);
+  });
+  // przeciąganie palcem albo myszą po wykresie
+  let drag = false;
+  body.addEventListener("pointerdown", (e) => { drag = !!e.target.closest(".chart.pick"); });
+  body.addEventListener("pointermove", (e) => {
+    if (!drag || !e.buttons) return;
+    const el = document.elementFromPoint(e.clientX, e.clientY);
+    select(el && el.closest(".phit"), 250);
+  });
+  ["pointerup", "pointercancel"].forEach((n) => document.addEventListener(n, () => { drag = false; }));
+  dlg.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); step(e.key === "ArrowLeft" ? -1 : 1); }
+  });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => { req++; clearTimeout(timer); });
+  document.getElementById("tl-close").addEventListener("click", () => dlg.close());
+})();

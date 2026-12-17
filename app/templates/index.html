@@ -14,14 +14,22 @@
 <span class="s-cmp">{% if v|abs >= 0.5 %}{{ icon('up' if v > 0 else 'down') }}{% endif %}<b>{{ v|pct if v|abs >= 0.5 else '0%' }}</b> {{ txt }}</span>
 {%- endif -%}
 {%- endmacro -%}
-{%- macro day_stat(cls, ic, label, key, money=false) -%}
-<div class="stat {{ cls }}"><div class="s-ic">{{ icon(ic) }}</div>
-    <div class="s-lab">{{ label }} {{ day_name }}</div>
+{%- macro tile(cls, ic, label, key, page) -%}
+<a class="stat {{ cls }}" href="/shop/{{ shops[0].shop.id }}/{{ page }}" data-tile="{{ key }}" aria-haspopup="dialog">
+  <div class="s-ic">{{ icon(ic) }}</div><span class="s-go" aria-hidden="true">⤢</span>
+  <div class="s-lab">{{ label }}</div>
+  {{ caller() }}
+  {%- if key == 'stock' %}{{ charts.sparkline(minis[key], '--tile-line', width=140, height=34, fluid=true) }}{% else %}{{ charts.mini_bars(minis[key]) }}{% endif -%}
+</a>
+{%- endmacro -%}
+{%- macro day_stat(cls, ic, label, key, page, money=false) -%}
+{% call tile(cls, ic, label ~ ' ' ~ day_name, key, page) %}
     <div class="s-val">{% if dash.t %}{{ dash.t[key]|money(0) if money else dash.t[key]|num }}{% else %}–{% endif %}</div>
     {{ cmp(dash.vs_week[key], 'niż tydzień temu') }}
     {{ cmp(dash.vs_avg[key], 'niż średnia z ' ~ dash.avg_n ~ ' ' ~ dash.weekday_gen) }}
     <div class="s-foot">{% if dash.today %}dziś do {{ dash.today_until }}: <b>{{ dash.today[key]|money(0) if money else dash.today[key]|num }}</b>
-      {%- elif not dash.t %}po drugim dniu pobierania{% else %}dziś jeszcze bez odczytu{% endif %}</div></div>
+      {%- elif not dash.t %}po drugim dniu pobierania{% else %}dziś jeszcze bez odczytu{% endif %}</div>
+{% endcall %}
 {%- endmacro -%}
 <div class="page-head">
   <div>
@@ -45,20 +53,27 @@
 </div>
 {% else %}
 <div class="stats">
-  {{ day_stat('c1', 'trend', 'Sprzedaż (netto)', 'value', true) }}
-  {{ day_stat('c2', 'check', 'Sprzedane sztuki', 'sold') }}
-  {{ day_stat('c3', 'truck', 'Dostawy (szt.)', 'delivered') }}
-  <div class="stat c4"><div class="s-ic">{{ icon('box') }}</div>
-    <div class="s-lab">Wartość magazynu</div><div class="s-val">{{ ns.stock|money(0) }}</div>
-    <div class="s-foot">{{ ns.products|num }} produktów</div></div>
-  <div class="stat c5"><div class="s-ic">{{ icon('alert') }}</div>
-    <div class="s-lab">Kończy się (≤ 14 dni)</div><div class="s-val">{{ ns.low|num }}</div>
-    <div class="s-foot">{{ 'produktów przy obecnej sprzedaży' if ns.low else 'nic pilnego' }}</div></div>
-  <a class="stat c6" href="{{ dash.lost.href }}"><div class="s-ic">{{ icon('down') }}</div>
-    <div class="s-lab">Utracona sprzedaż ({{ dash.lost.days or 30 }} dni) ↗</div>
+  {{ day_stat('c1', 'trend', 'Sprzedaż (netto)', 'value', 'sales', true) }}
+  {{ day_stat('c2', 'check', 'Sprzedane sztuki', 'sold', 'sales') }}
+  {{ day_stat('c3', 'truck', 'Dostawy (szt.)', 'delivered', 'deliveries') }}
+  {% call tile('c4', 'box', 'Wartość magazynu', 'stock', 'stock') %}
+    <div class="s-val">{{ ns.stock|money(0) }}</div>
+    <div class="s-foot">{{ ns.products|num }} produktów</div>
+  {% endcall %}
+  {% call tile('c5', 'alert', 'Kończy się (≤ 14 dni)', 'low', 'stock') %}
+    <div class="s-val">{{ ns.low|num }}</div>
+    <div class="s-foot">{{ 'produktów przy obecnej sprzedaży' if ns.low else 'nic pilnego' }}</div>
+  {% endcall %}
+  {% call tile('c6', 'down', 'Utracona sprzedaż (' ~ (dash.lost.days or 30) ~ ' dni)', 'lost', 'stockouts') %}
     <div class="s-val">{% if dash.lost.enough %}ok. {{ dash.lost.value|money(0) }}{% else %}–{% endif %}</div>
-    <div class="s-foot">{% if dash.lost.enough %}szacunek · teraz bez towaru: <b>{{ dash.lost.now_n|num }}</b> prod.{% else %}po drugim dniu pobierania{% endif %}</div></a>
+    <div class="s-foot">{% if dash.lost.enough %}szacunek · teraz bez towaru: <b>{{ dash.lost.now_n|num }}</b> prod.{% else %}po drugim dniu pobierania{% endif %}</div>
+  {% endcall %}
 </div>
+<dialog id="tile-dialog" class="wdialog">
+  <div class="wd-head"><h3 id="tl-title"></h3>
+    <div class="wd-actions"><button type="button" class="btn ghost small" id="tl-close" aria-label="Zamknij">{{ icon('x') }}</button></div></div>
+  <div class="wd-body" id="tl-body"></div>
+</dialog>
 {% for name, note in dash.notes %}
 <p class="hint dash-note">{{ icon('alert') }}{{ name }}, {{ dash.day|short }}: {{ note }} – bez porównania.</p>
 {% endfor %}
