@@ -733,3 +733,97 @@ a.stat.wide { grid-column: 1 / -1; flex-direction: row; align-items: stretch; ga
   .stat.wide .s-side { padding-right: 0; }
   .stat.wide .mini { height: 46px; }
 }
+
+/* ================================================================
+   Wygląd 2.1 – zwarty i czytelniejszy: mniej ozdobników, gęstszy układ,
+   kolor tylko tam, gdzie coś znaczy (ikona, pasek, odchylenia, wyjątki)
+   ================================================================ */
+:root { --radius: 14px; --gap: 14px; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1120; --surface: #171a2c; --surface-2: #1e2238; --line: #2a2f4c; }
+}
+.content { padding: 20px 24px 48px; }
+.page-head { padding: 14px 18px; margin-bottom: var(--gap); }
+.page-head h1 { font-size: 1.4rem; }
+.page-head .sub { margin-top: 3px; font-size: .85rem; gap: 6px 8px; }
+.card { margin-bottom: var(--gap); }
+.grid { gap: var(--gap); }
+.card-head { padding: 12px 16px 0; }
+.card-body { padding: 10px 16px 12px; }
+.card-body.flush { padding: 6px 0 4px; }
+.kpis { gap: 12px; margin-bottom: var(--gap); }
+.kpi { padding: 12px 14px; }
+.kpi .value { font-size: 1.5rem; }
+th, td { padding: 7px 10px; }
+th:first-child, td:first-child { padding-left: 16px; }
+th:last-child, td:last-child { padding-right: 16px; }
+.tabs { margin-bottom: var(--gap); gap: 4px; padding-bottom: 6px; }
+.tabs a { padding: 5px 11px; font-size: .87rem; box-shadow: none; }
+.toolbar { margin-bottom: var(--gap); }
+.nav a { padding: 7px 10px; }
+.nav .sub a { padding: 5px 10px; }
+.empty { padding: 28px 16px; }
+.att-head { padding: 8px 16px 3px; }
+.att-row { padding: 6px 16px; }
+.d7 { padding: 3px 0; }
+
+/* Pulpit: kafelki na tle karty zamiast pełnych gradientów (lepszy kontrast liczb) */
+.stats { gap: 12px; margin-bottom: var(--gap); }
+.stat { color: var(--text); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow);
+  padding: 12px 14px; --tile-line: var(--sc); }
+.stat::after { display: none; }
+.stat::before { left: 0; right: 0; top: 0; bottom: auto; width: auto; height: 3px; border-radius: 0; background: var(--sc); }
+.stat .s-top { display: flex; align-items: center; gap: 8px; padding-right: 18px; min-width: 0; }
+.stat .s-ic { width: 26px; height: 26px; border-radius: 8px; flex: none; color: var(--sc);
+  background: color-mix(in srgb, var(--sc) 16%, transparent); }
+.stat .s-ic .icon { width: 15px; height: 15px; }
+.stat .s-lab { margin: 0; font-size: .8rem; color: var(--text-2); opacity: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat .s-val { font-size: 1.55rem; margin-top: 6px; }
+.stat .s-foot { color: var(--muted); opacity: 1; margin-bottom: 8px; }
+.stat .s-foot b { color: var(--text); }
+.stat > .s-go { color: var(--muted); top: 11px; right: 12px; font-size: .9rem; }
+.stat .mini, .stat .spark { height: 28px; }
+.stat .mini rect { fill: color-mix(in srgb, var(--sc) 45%, transparent); }
+.stat .mini rect.last { fill: var(--sc); }
+.stat .s-cmp { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.stat .s-cmp + .s-foot { margin-top: 5px; }
+.s-d { display: inline-flex; align-items: center; gap: 3px; font-size: .75rem; font-weight: 640; padding: 1px 7px;
+  border-radius: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.s-d i { font-style: normal; font-weight: 500; opacity: .75; }
+.s-d .icon { width: 11px; height: 11px; stroke-width: 2.6; }
+.s-d.up { color: var(--good); background: var(--good-soft); }
+.s-d.down { color: var(--bad); background: var(--bad-soft); }
+.s-d.flat { color: var(--text-2); background: var(--surface-2); }
+.stat.is-warn .s-val { color: var(--warn); }
+.stat.is-bad .s-val { color: var(--bad); }
+a.stat:hover, a.stat:focus-visible { filter: none; border-color: var(--sc);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--sc) 18%, transparent); }
+.stat.c7 { --sc: var(--accent); }
+.s-prog { background: color-mix(in srgb, var(--sc) 18%, transparent); }
+.s-prog i { background: var(--sc); }
+.stat.wide .mini { height: 56px; }
+
+/* nagłówek Pulpitu: stan ostatniego pobrania i najlepsza pora */
+.hello a.chip:hover { text-decoration: none; border-color: var(--accent); color: var(--text); }
+.hello .chip.chip-bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); }
+.hello .chip.chip-bad .icon { color: var(--bad); }
+
+/* karty sklepów: niższy nagłówek, bez powtórzeń */
+.shop-tile .st-head { padding: 12px 16px 10px; align-items: center; }
+.shop-tile .avatar { width: 34px; height: 34px; border-radius: 10px; font-size: .95rem; }
+.shop-tile .st-body { padding: 2px 16px 14px; }
+.st-when { display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; color: var(--muted); white-space: nowrap; }
+.st-cap { margin: 10px 0 4px; }
+.shop-tile .mini { margin: 12px 0 6px; gap: 8px; }
+.shop-tile .mini > div { padding: 7px 10px; }
+.quick { gap: 4px; margin-top: 10px; }
+.quick a { padding: 3px 9px; font-size: .76rem; }
+
+@media (max-width: 860px) {
+  .content { padding: 14px 12px 44px; }
+  .page-head { padding: 12px 14px; }
+  .stat { padding: 11px 12px; }
+  .stat .s-val { font-size: 1.25rem; }
+  .s-d i { display: none; }
+  .stat .s-lab { white-space: normal; line-height: 1.25; }
+}

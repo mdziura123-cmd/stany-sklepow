@@ -61,7 +61,7 @@
 {%- endmacro %}
 
 {% macro periods(period, base, keys=('1','7','30','90','all')) -%}
-<div class="seg">
+<div class="seg" data-period>
 {% for k in keys %}<a href="{{ base }}?period={{ k }}" class="{{ 'on' if period==k }}">{{ PERIODS[k] }}</a>{% endfor %}
 </div>
 {%- endmacro %}

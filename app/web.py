@@ -78,8 +78,22 @@ def fmt_size(b):
     return f"{b / 1024 / 1024:.1f} MB".replace(".", ",")
 
 
+def fmt_ago(ts):
+    """Czas odczytu po ludzku: „dziś 08:03”, „wczoraj 23:01”, „18.12 17:02”."""
+    if not ts:
+        return "–"
+    ts = str(ts).replace("T", " ")
+    day, hm = ts[:10], ts[11:16]
+    today = config.today()
+    if day == today:
+        return f"dziś {hm}"
+    if day == stats._shift(today, -1):
+        return f"wczoraj {hm}"
+    return f"{day[8:10]}.{day[5:7]} {hm}"
+
+
 env.filters.update(dur=tech.fmt_dur, delay=tech.fmt_delay, int=fmt_num, num=fmt_num, money=fmt_money, pct=fmt_pct, day=fmt_day, short=fmt_short,
-                   size=fmt_size, days=fmt_days)
+                   size=fmt_size, days=fmt_days, ago=fmt_ago)
 env.globals.update(VERSION=config.VERSION, GIT_SHA=config.GIT_SHA, PERIODS=stats.PERIODS,
                    runner_status=runner.status, RUN_HOUR=config.RUN_HOUR, UPDATE_HOUR=config.UPDATE_HOUR,
                    charts=charts, upd=updates.state, REPO=config.REPO)
@@ -173,7 +187,12 @@ def index(req, q):
         ov = stats.overview(s, "1")
         daily = stats.daily_series(s["id"], stats._shift(ov["range"].last, -29), ov["range"].last) \
             if ov["enough"] else []
-        shops.append({"shop": s, "last": db.last_run(s["id"]), "ov": ov, "counts": db.counts(s["id"]),
+        try:   # najlepsza pora dnia (30 dni) – tylko jako krótka podpowiedź na Pulpicie
+            best = stats.day_parts(s, "30").get("best")
+        except Exception:  # noqa: BLE001 – brak tej informacji nie może zablokować Pulpitu
+            log.exception("pora dnia dla %s", s["name"])
+            best = None
+        shops.append({"shop": s, "last": db.last_run(s["id"]), "ov": ov, "counts": db.counts(s["id"]), "best": best,
                       # dzisiejszy dzień trwa – na wykresie wyglądałby jak spadek
                       "spark_sold": [d["value"] for d in daily if d["day"] < config.today()]})
     fc = forecast.build(all_shops)

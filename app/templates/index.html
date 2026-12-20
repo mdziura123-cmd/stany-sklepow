@@ -9,15 +9,16 @@
   {%- set ns.low = ns.low + (s.ov.low_n or 0) -%}
 {%- endfor -%}
 {%- set day_name = 'wczoraj' if dash.is_yesterday else 'ostatni pełny dzień' -%}
-{%- macro cmp(v, txt) -%}
+{%- macro cmp(v, txt, full) -%}
 {%- if v is not none -%}
-<span class="s-cmp">{% if v|abs >= 0.5 %}{{ icon('up' if v > 0 else 'down') }}{% endif %}<b>{{ v|pct if v|abs >= 0.5 else '0%' }}</b> {{ txt }}</span>
+<span class="s-d {{ 'flat' if v|abs < 0.5 else ('up' if v > 0 else 'down') }}" title="{{ v|pct if v|abs >= 0.5 else '0%' }} {{ full }}">
+  {%- if v|abs >= 0.5 %}{{ icon('up' if v > 0 else 'down') }}{% endif %}{{ v|pct if v|abs >= 0.5 else '0%' }} <i>{{ txt }}</i></span>
 {%- endif -%}
 {%- endmacro -%}
 {%- macro tile(cls, ic, label, key, page) -%}
 <a class="stat {{ cls }}" href="/shop/{{ shops[0].shop.id }}/{{ page }}" data-tile="{{ key }}" aria-haspopup="dialog">
-  <div class="s-ic">{{ icon(ic) }}</div><span class="s-go" aria-hidden="true">⤢</span>
-  <div class="s-lab">{{ label }}</div>
+  <span class="s-go" aria-hidden="true">⤢</span>
+  <div class="s-top"><span class="s-ic">{{ icon(ic) }}</span><span class="s-lab">{{ label }}</span></div>
   {{ caller() }}
   {%- if key == 'stock' %}{{ charts.sparkline(minis[key], '--tile-line', width=140, height=34, fluid=true) }}{% else %}{{ charts.mini_bars(minis[key]) }}{% endif -%}
 </a>
@@ -25,8 +26,9 @@
 {%- macro day_stat(cls, ic, label, key, page, money=false) -%}
 {% call tile(cls, ic, label ~ ' ' ~ day_name, key, page) %}
     <div class="s-val">{% if dash.t %}{{ dash.t[key]|money(0) if money else dash.t[key]|num }}{% else %}–{% endif %}</div>
-    {{ cmp(dash.vs_week[key], 'niż tydzień temu') }}
-    {{ cmp(dash.vs_avg[key], 'niż średnia z ' ~ dash.avg_n ~ ' ' ~ dash.weekday_gen) }}
+    {% if dash.vs_week[key] is not none or dash.vs_avg[key] is not none %}
+    <div class="s-cmp">{{ cmp(dash.vs_week[key], 'tydz.', 'niż tydzień temu') }}{{ cmp(dash.vs_avg[key], 'śr.', 'niż średnia z ' ~ dash.avg_n ~ ' ' ~ dash.weekday_gen) }}</div>
+    {% endif %}
     <div class="s-foot">{% if dash.today %}dziś do {{ dash.today_until }}: <b>{{ dash.today[key]|money(0) if money else dash.today[key]|num }}</b>
       {%- elif not dash.t %}po drugim dniu pobierania{% else %}dziś jeszcze bez odczytu{% endif %}</div>
 {% endcall %}
@@ -38,7 +40,14 @@
       {% if dash.day %}<span>{{ 'Wczoraj' if dash.is_yesterday else 'Ostatni pełny dzień' }}: {{ dash.weekday }}, {{ dash.day|day }}</span>
       {% else %}<span>Wszystkie sklepy razem</span>{% endif %}
       <span class="chip">{{ icon('store') }}{{ shops|length }} {{ 'sklep' if shops|length == 1 else ('sklepy' if shops|length in (2,3,4) else 'sklepów') }}</span>
-      <span class="chip">{{ icon('clock') }}pobieranie {{ global_hours_txt }}</span>
+      {%- set lasts = shops|selectattr('last')|map(attribute='last')|sort(attribute='started')|list %}
+      {% if lasts %}{% set lr = lasts[-1] %}
+      <span class="chip {{ 'chip-bad' if lr.status not in ('ok', 'trwa') }}" title="Ostatnie pobranie: {{ lr.started[:16]|replace('T', ' ') }} ({{ lr.status }}) · harmonogram {{ global_hours_txt }}">
+        {{ icon('check' if lr.status == 'ok' else ('refresh' if lr.status == 'trwa' else 'alert')) }}pobrano {{ lr.started|ago }}</span>
+      {% else %}<span class="chip">{{ icon('clock') }}pobieranie {{ global_hours_txt }}</span>{% endif %}
+      {% if shops|length == 1 and shops[0].best %}
+      <a class="chip" href="/shop/{{ shops[0].shop.id }}/dayparts" title="Najwyższa sprzedaż na godzinę z 30 dni">{{ icon('sun') }}najlepsza pora: {{ shops[0].best.name|lower }} {{ shops[0].best.label }}</a>
+      {% endif %}
     </div>
   </div>
   <div class="actions">
@@ -60,19 +69,18 @@
     <div class="s-val">{{ ns.stock|money(0) }}</div>
     <div class="s-foot">{{ ns.products|num }} produktów</div>
   {% endcall %}
-  {% call tile('c5', 'alert', 'Kończy się (≤ 14 dni)', 'low', 'stock') %}
+  {% call tile('c5' ~ (' is-warn' if ns.low else ''), 'alert', 'Kończy się (≤ 14 dni)', 'low', 'stock') %}
     <div class="s-val">{{ ns.low|num }}</div>
     <div class="s-foot">{{ 'produktów przy obecnej sprzedaży' if ns.low else 'nic pilnego' }}</div>
   {% endcall %}
-  {% call tile('c6', 'down', 'Utracona sprzedaż (' ~ (dash.lost.days or 30) ~ ' dni)', 'lost', 'stockouts') %}
+  {% call tile('c6' ~ (' is-bad' if dash.lost.enough and dash.lost.now_n else ''), 'down', 'Utracona sprzedaż (' ~ (dash.lost.days or 30) ~ ' dni)', 'lost', 'stockouts') %}
     <div class="s-val">{% if dash.lost.enough %}ok. {{ dash.lost.value|money(0) }}{% else %}–{% endif %}</div>
     <div class="s-foot">{% if dash.lost.enough %}szacunek · teraz bez towaru: <b>{{ dash.lost.now_n|num }}</b> prod.{% else %}po drugim dniu pobierania{% endif %}</div>
   {% endcall %}
   <a class="stat c7 wide" href="/shop/{{ shops[0].shop.id }}/sales" data-tile="month" aria-haspopup="dialog">
     <span class="s-go" aria-hidden="true">⤢</span>
     <div class="s-text">
-      <div class="s-ic">{{ icon('calendar') }}</div>
-      <div class="s-lab">{{ 'Prognoza na ' ~ fc.month if fc else 'Prognoza miesiąca' }}</div>
+      <div class="s-top"><span class="s-ic">{{ icon('calendar') }}</span><span class="s-lab">{{ 'Prognoza na ' ~ fc.month if fc else 'Prognoza miesiąca' }}</span></div>
       {% if fc %}
       <div class="s-val">ok. {{ fc.total_r|money(0) }}</div>
       <div class="s-foot">do tej pory <b>{{ fc.actual|money(0) }}</b> · {{ 'został 1 dzień' if fc.left == 1 else ('zostało ' ~ fc.left ~ ' dni' if fc.left else 'miesiąc zamknięty') }}
@@ -151,17 +159,21 @@
         <span class="avatar">{{ s.shop.name[:1]|upper }}</span>
         <div style="min-width:0"><h2>{{ s.shop.name }}</h2><div class="host">{{ s.shop.config.start_url }}</div></div>
       </div>
-      {% if s.last %}{{ status(s.last.status) }}{% endif %}
+      {% if s.last %}<span class="st-when" title="Ostatnie pobranie: {{ s.last.started[:16]|replace('T', ' ') }}">{{ s.last.started|ago }} {{ status(s.last.status) }}</span>{% endif %}
     </a>
     <div class="st-body">
     {% if ov.enough %}
+      {#- przy jednym sklepie te same liczby są już w kafelkach na górze #}
+      {% if shops|length > 1 %}
       <div class="mini">
         <div><span>Sprzedaż {{ dash.day|short if dash.day else '' }}</span><b>{{ sd.day.value|money(0) if sd.day else '–' }}</b></div>
         <div><span>Sprzedane szt.</span><b>{{ sd.day.sold|num if sd.day else '–' }}</b></div>
         <div><span>Dostawy szt.</span><b>{{ sd.day.delivered|num if sd.day else '–' }}</b></div>
       </div>
-      {{ charts.sparkline(s.spark_sold, '--series-1', 520, 56, fluid=true, area=true) }}
-      <div class="small muted" style="margin-top:6px">Wartość sprzedaży z 30 dni (bez dzisiaj) · {{ ov.products|num }} produktów · magazyn {{ ov.stock_value|money(0) }}</div>
+      {% endif %}
+      <div class="st-cap small muted">Sprzedaż z 30 dni (bez dzisiaj){% if shops|length > 1 %} · {{ ov.products|num }} prod. · magazyn {{ ov.stock_value|money(0) }}{% endif %}
+        {%- if s.best and shops|length > 1 %} · najlepsza pora: <a href="/shop/{{ sid }}/dayparts">{{ s.best.name|lower }} {{ s.best.label }}</a>{% endif %}</div>
+      {{ charts.sparkline(s.spark_sold, '--series-1', 520, 48, fluid=true, area=true) }}
       {% if ov.low %}
       <div class="alerts-row">
         <a class="pill bad" href="/shop/{{ sid }}/stock">{{ icon('alert') }}{{ ov.low_n|num }} kończy się</a>
@@ -185,7 +197,6 @@
         <a href="/shop/{{ sid }}/incoming">{{ icon('clock') }}W drodze</a>
         <a href="/shop/{{ sid }}/watch">{{ icon('star') }}Obserwowane</a>
       </div>
-      {% if s.last %}<div class="small muted" style="margin-top:10px">Ostatnie pobranie: {{ s.last.started[:16]|replace("T"," ") }}</div>{% endif %}
     </div>
   </section>
 {% endfor %}

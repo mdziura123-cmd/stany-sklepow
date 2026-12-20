@@ -323,3 +323,22 @@
   dlg.addEventListener("close", () => { req++; clearTimeout(timer); });
   document.getElementById("tl-close").addEventListener("click", () => dlg.close());
 })();
+
+// ---------------------------------------------------------------- jeden zakres dat dla wszystkich zakładek
+// Wybrany okres (np. 30 dni) zapamiętuje przeglądarka; zakładka otwarta bez ?period= od razu go używa,
+// o ile ma taki przycisk (np. „Pora dnia” nie ma „1 dzień”).
+(function () {
+  const KEY = "stany-period";
+  const seg = document.querySelector(".seg[data-period]");
+  if (!seg) return;
+  const per = (a) => (/[?&]period=([^&#]+)/.exec(a.getAttribute("href") || "") || [])[1];
+  const save = (v) => { try { if (v) localStorage.setItem(KEY, v); } catch (e) { /* tryb prywatny */ } };
+  seg.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => save(per(a))));
+  const inUrl = (/[?&]period=([^&#]+)/.exec(location.search) || [])[1];
+  if (inUrl) { save(inUrl); return; }
+  let saved = null;
+  try { saved = localStorage.getItem(KEY); } catch (e) { return; }
+  const on = seg.querySelector("a.on");
+  const want = saved && [...seg.querySelectorAll("a")].find((a) => per(a) === saved);
+  if (want && want !== on) location.replace(want.href + location.hash);
+})();

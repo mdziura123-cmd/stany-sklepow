@@ -18,6 +18,10 @@ Dane są przybliżone (sprzedaż i dostawa z tego samego dnia się sumują), ale
   i lista produktów z tego dnia (w „Kończy się”: za ile dni zabraknie towaru).
   **Prognoza miesiąca:** sprzedaż od 1. dnia miesiąca + średnia z ostatnich 4 takich samych dni tygodnia dla każdego
   pozostałego dnia (polskie święta jak niedziele), z prawdopodobnym przedziałem i porównaniem z poprzednim miesiącem.
+  W nagłówku: kiedy było ostatnie pobranie (z jego stanem) i najlepsza pora sprzedaży z 30 dni.
+  Kafelki są zwarte: kolor tylko w ikonie, pasku i przy wyjątkach (kończy się, utracona sprzedaż na czerwono/pomarańczowo).
+- **Jeden zakres dat** – wybrany okres (np. 30 dni) panel zapamiętuje i otwiera z nim kolejne zakładki,
+  jeśli mają taki przycisk.
 - **Przegląd** – wartość sprzedaży, sprzedane sztuki, dostawy i wartość magazynu z porównaniem
   do poprzedniego okresu, wykres dzień po dniu, produkty, które się kończą, duże zamówienia.
 - **Pora dnia** – przy kilku pobraniach dziennie (domyślnie 5:00, 16:00, 22:00): sprzedaż na godzinę

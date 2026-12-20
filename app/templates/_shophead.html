@@ -4,7 +4,7 @@
     <h1>{{ shop.name }}</h1>
     <div class="sub">
       <a href="{{ shop.config.start_url }}" target="_blank" rel="noopener" class="muted">{{ shop.config.start_url }}</a>
-      {% if last %}<span>· pobrano {{ last.started[:16]|replace("T", " ") }}</span> {{ status(last.status) }}{% endif %}
+      {% if last %}<span title="{{ last.started[:16]|replace('T', ' ') }}">· pobrano {{ last.started|ago }}</span> {{ status(last.status) }}{% endif %}
       {% if not shop.enabled %}<span class="pill">wstrzymany</span>{% endif %}
       {% if resume %}<span class="pill warn" title="Przerwany odczyt jest dokańczany od miejsca przerwania co 30 min, najpóźniej do {{ resume.deadline }}">{{ icon('refresh') }}dokończenie odczytu {{ resume.reading }}{% if resume.next %} o {{ resume.next }}{% endif %}</span>{% endif %}
     </div>
